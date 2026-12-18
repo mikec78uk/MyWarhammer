@@ -1,0 +1,1351 @@
+/* ==========================================================================
+   My Warhammer prototype – app shell, router and screens
+   Hash routes:
+     #/                         Hub (signed-out or signed-in, from state)
+     #/sign-in                  Single sign-on replica
+     #/account/details          My Details
+     #/account/subscriptions    My Subscriptions (+ /payment /upgrade /history /cancel)
+     #/account/library          My Library (+ /read/:id)
+     #/account/redeem           Redeem a Code
+   ========================================================================== */
+(function () {
+  const { LOCALES, PROPERTIES, BOOKS, DEFAULT_OWNED, S40, SAOS } = window.MW_DATA;
+  const URLS = {
+    orders: "https://www.warhammer.com/en-GB/orders",
+    contact: "https://www.warhammer.com/en-GB/contact-us#ContactUs",
+    privacy: "https://www.warhammer.com/en-GB/legal/privacy-and-cookie-policy#Privacy%20Notice",
+    cookie: "https://www.warhammer.com/en-GB/legal/privacy-and-cookie-policy#Cookie%20Notice",
+    terms: "https://www.mywarhammer.com/termsandconditions",
+    plus: "https://warhammerplus.com/",
+    storeSearch: t => "https://www.warhammer.com/en-GB/plp?search=" + encodeURIComponent(t)
+  };
+
+  /* ---------------- State ---------------- */
+  const KEY = "mw-proto-v3";
+  const defaults = () => ({
+    signedIn: false,
+    subscribed: true,
+    plan: "monthly",          // monthly | annual
+    cancelled: false,
+    lapsed: false,
+    provider: "web",         // web | apple | google
+    newsletter: false,
+    rewardChoice: null,
+    rewardPromptOff: false,
+    locale: "en_GB",
+    notes: true,
+    user: { first: "Alex", last: "Morgan", email: "alex.morgan@example.com", phoneCode: "+44", phone: "07700 900123" },
+    addresses: [
+      { id: 1, name: "Alex Morgan", line1: "12 Citadel Way", line2: "", city: "Nottingham", county: "Nottinghamshire", postcode: "NG7 2WS", country: "United Kingdom", def: true },
+      { id: 2, name: "Alex Morgan", line1: "Studio 4, Foundry Lane", line2: "Holbeck", city: "Leeds", county: "West Yorkshire", postcode: "LS11 5QP", country: "United Kingdom", def: false }
+    ],
+    owned: DEFAULT_OWNED.slice(),
+    cookies: { perf: true, func: true, target: false },
+    payments: [
+      { date: "2026-11-20", desc: "Warhammer+ Monthly", amount: 6.99, status: "Paid" },
+      { date: "2026-10-20", desc: "Warhammer+ Monthly", amount: 6.99, status: "Paid" },
+      { date: "2026-09-20", desc: "Warhammer+ Monthly", amount: 6.99, status: "Paid" },
+      { date: "2026-08-20", desc: "Warhammer+ Monthly", amount: 0, status: "Gift voucher" }
+    ]
+  });
+  let S;
+  try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { S = defaults(); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+  let flash = null;          // one-off message shown on next render
+  let lastPath = null;
+  const lib = { q: "", sys: "all", sort: "title-asc", ownedOnly: false, limit: 24 };
+  const ui = { upgradeDone: false, cancelDone: false, paymentDone: false, redeem: null };
+
+  /* ---------------- Helpers ---------------- */
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtDate = (iso, opts) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", opts || { day: "numeric", month: "long", year: "numeric" });
+  const money = n => n === 0 ? "£0.00" : "£" + n.toFixed(2);
+  const initials = () => (S.user.first[0] || "") + (S.user.last[0] || "");
+  const maskEmail = e => { const [a, d] = e.split("@"); return a[0] + "•••" + a.slice(-1) + "@" + d; };
+  const locale = () => LOCALES.find(l => l.code === S.locale) || LOCALES[0];
+  const localeShort = l => l.code.split("_")[0].toUpperCase();
+  const ext = (href, label, cls = "") => `<a href="${href}" target="_blank" rel="noopener" class="${cls} ext">${label}<span class="sr-only"> (opens in a new tab)</span></a>`;
+  const pin = n => `<span class="bw-pin pin" aria-hidden="true">${n}</span>`;
+  const notes = list => `<aside class="notes-panel" aria-label="Notes for the team"><h2>Notes for the team</h2><div class="grid">${list.map(([n, t]) => `<div class="bw-note"><b>${n}</b><span>${t}</span></div>`).join("")}</div></aside>`;
+  const ph = (label, style = "", cls = "") => `<div class="bw-ph ${cls}" style="${style}"><span>${label}</span></div>`;
+  const nextBilling = () => S.plan === "annual" ? "18 December 2027" : "20 January 2027";
+  const PLANS = {
+    monthly: { name: "Warhammer+ Monthly", price: "£6.99 a month", billed: "Billed monthly" },
+    annual: { name: "Warhammer+ Annual", price: "£61.99 a year", billed: "Billed annually" },
+    app40k: { name: "Warhammer 40,000: The App", price: "Price TBC", billed: "Billed monthly" }
+  };
+  const PROVIDERS = {
+    web: { name: "warhammerplus.com", device: "" },
+    apple: { name: "the Apple App Store", device: "Apple", help: "https://support.apple.com/en-gb/118428" },
+    google: { name: "Google Play", device: "Android", help: "https://support.google.com/googleplay/answer/7018481" }
+  };
+  const subStatus = () => S.lapsed ? "lapsed" : S.cancelled ? "cancelled" : "active";
+  const hasPlus = () => S.subscribed && !S.lapsed && S.plan !== "app40k";
+  // Flag emoji from the locale's region code (EU and Rest of World get their own symbols)
+  const flag = code => { const r = code.split("_")[1]; if (r === "EU") return "🇪🇺"; if (r === "WW") return "🌐"; return String.fromCodePoint(...[...r].map(c => 0x1F1A5 + c.charCodeAt(0))); };
+  const localeItems = () => LOCALES.map(l => `<li><button class="locale" data-action="set-locale" data-code="${l.code}" lang="${l.code.split("_")[0]}" aria-current="${l.code === S.locale}"><span class="flag" aria-hidden="true">${flag(l.code)}</span><span class="locale__name">${esc(l.region)} - ${esc(l.lang)}</span>${l.code === S.locale ? ico("check", "ico--sm") : ""}</button></li>`).join("");
+
+  /* ---------------- Icons (1.5px stroked outlines) ---------------- */
+  const P = {
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+    chevDown: '<path d="M6 9l6 6 6-6"/>', chevRight: '<path d="M9 6l6 6-6 6"/>', chevLeft: '<path d="M15 6l-6 6 6 6"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.4-5 8-5s6.5 1.5 8 5"/>',
+    home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+    star: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+    book: '<path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5zM4 20.5A2.5 2.5 0 006.5 23H20v-5"/>',
+    gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8c-1.5-3.5-6-4-6-1.5S10 8 12 8zm0 0c1.5-3.5 6-4 6-1.5S14 8 12 8z"/>',
+    box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.2-1.5 2.5M12 17h.01"/>',
+    logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', checkCircle: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+    alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V7.5a4 4 0 018 0V11"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3.5 6l8.5 7 8.5-7"/>',
+    card: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 10h18M7 15h4"/>',
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A16 16 0 014 5a1 1 0 011-1z"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    tv: '<rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M8 21h8M9 3l3 3 3-3"/>',
+    archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>',
+    phoneApp: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
+    sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
+    ticket: '<path d="M3 8a2 2 0 002-2h14a2 2 0 002 2v2a2 2 0 000 4v2a2 2 0 00-2 2H5a2 2 0 00-2-2v-2a2 2 0 000-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+    history: '<path d="M4 12a8 8 0 102.3-5.7L4 8.5M4 4v4.5h4.5"/><path d="M12 8v4l3 2"/>',
+    arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+    cookie: '<path d="M20.5 12.5A8.5 8.5 0 1111.5 3.5a3 3 0 003.5 3.5 3 3 0 003 3 3 3 0 002.5 2.5z"/><path d="M8 10h.01M9 15h.01M14 14h.01"/>',
+    sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'
+  };
+  const ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`;
+
+  /* ---------------- Navigation model ---------------- */
+  const NAV = [
+    { id: "hub", label: "My Account", icon: "home", href: "#/" },
+    { id: "details", label: "My Details", icon: "user", href: "#/account/details" },
+    { id: "subscriptions", label: "My Subscriptions", icon: "star", href: "#/account/subscriptions" },
+    { id: "library", label: "My Library", icon: "book", href: "#/account/library" },
+    { id: "redeem", label: "Redeem a Code", icon: "gift", href: "#/account/redeem" },
+    { sep: true },
+    { id: "orders", label: "Order History", icon: "box", href: URLS.orders, external: true },
+    { id: "contact", label: "Contact Us", icon: "help", href: URLS.contact, external: true },
+    { sep: true },
+    { id: "signout", label: "Sign Out", icon: "logout", action: "sign-out" }
+  ];
+  const navItem = (n, active, cls) => {
+    if (n.sep) return `<li class="${cls === "menu-item" ? "menu-sep" : "lhn__sep"}" role="presentation"></li>`;
+    const cur = n.id === active ? ' aria-current="page"' : "";
+    const inner = `${ico(n.icon)}<span>${n.label}</span>`;
+    if (n.action) return `<li><button type="button" class="${cls}" data-action="${n.action}">${inner}</button></li>`;
+    if (n.external) return `<li><a class="${cls}" href="${n.href}" target="_blank" rel="noopener">${inner}<span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens in a new tab)</span></a></li>`;
+    return `<li><a class="${cls}" href="${n.href}"${cur}>${inner}</a></li>`;
+  };
+
+  /* ---------------- Global header ---------------- */
+  const propLinks = () => PROPERTIES.map(p => `
+    <a class="prop-link" href="${p.url}" ${p.url !== "#" ? 'target="_blank" rel="noopener"' : 'data-action="tbc"'}>
+      ${ph("Logo")}<span><strong>${p.name}</strong><small>${p.desc}</small></span>
+    </a>`).join("");
+
+  function header() {
+    const l = locale();
+    const acct = S.signedIn
+      ? `<button class="gh__avatar" data-action="toggle-menu" data-menu="dd-account" aria-expanded="false" aria-controls="dd-account" aria-label="Account menu for ${esc(S.user.first)} ${esc(S.user.last)}">
+           <span class="avatar">${esc(initials())}</span>${ico("chevDown", "ico--sm")}
+         </button>`
+      : `<a class="bw-btn bw-btn--sm gh__signin" href="#/sign-in">Sign in</a>`;
+    return `
+    <header class="gh" role="banner">
+      <div class="wrap gh__in">
+        <a class="gh__brand" href="#/"><img src="assets/warhammer-logo-white.png" alt="Warhammer"><span>My Warhammer</span></a>
+        <nav class="gh__nav" aria-label="Warhammer properties">
+          <button class="gh__link" data-action="toggle-menu" data-menu="dd-props" aria-expanded="false" aria-controls="dd-props">Explore Warhammer ${ico("chevDown", "ico--sm")}</button>
+          ${pin("G1")}
+        </nav>
+        <div class="gh__right">
+          ${S.signedIn && hasPlus() && !S.cancelled ? `<span class="gh__plus">${ico("star", "ico--sm")}Warhammer+</span>` : ""}
+          <button class="gh__link gh__lang" data-action="toggle-menu" data-menu="dd-lang" aria-expanded="false" aria-controls="dd-lang" aria-label="Please select your country. Current: ${esc(l.region)} - ${esc(l.lang)}">${ico("globe", "ico--sm")}<span>${localeShort(l)}</span>${ico("chevDown", "ico--sm")}</button>
+          <div class="dd dd--lang" id="dd-lang" hidden><p class="t-label faint" style="padding:8px 12px 4px">Please select your country</p><ul class="locales locales--list">${localeItems()}</ul></div>
+          ${pin("G2")}
+          ${acct}
+          ${S.signedIn ? pin("G3") : ""}
+          <button class="gh__link gh__burger" data-action="open-drawer" aria-label="Open menu">${ico("menu")}</button>
+        </div>
+      </div>
+      <div class="dd dd--props" id="dd-props" hidden>
+        <div class="wrap">
+          <div class="sec-head"><div><p class="t-label faint">The Warhammer universe</p><h2 class="t-heading" style="margin-top:4px">Explore Warhammer</h2></div>
+          <span class="bw-note note-inline"><b>G1</b><span>Final list of ~12 properties, logos & URLs TBC.</span></span></div>
+          <div class="props-grid">${propLinks()}</div>
+        </div>
+      </div>
+      ${S.signedIn ? `
+      <div class="dd dd--account" id="dd-account" hidden>
+        <div class="dd__head"><span class="avatar">${esc(initials())}</span><span style="min-width:0"><strong>${esc(S.user.first)} ${esc(S.user.last)}</strong><small>${esc(S.user.email)}</small></span></div>
+        <ul class="menu-list">${NAV.map(n => navItem(n, null, "menu-item")).join("")}</ul>
+      </div>` : ""}
+    </header>
+    <div class="drawer" id="drawer" hidden>
+      <div class="drawer__panel" role="dialog" aria-modal="true" aria-label="Menu">
+        <div class="drawer__head"><strong>Menu</strong><button class="icon-btn" data-action="close-drawer" aria-label="Close menu">${ico("close")}</button></div>
+        ${S.signedIn ? `<div class="drawer__sec"><div class="row" style="margin-bottom:8px"><span class="avatar">${esc(initials())}</span><span><strong>${esc(S.user.first)} ${esc(S.user.last)}</strong><br><small class="muted">${esc(S.user.email)}</small></span></div><ul class="menu-list">${NAV.map(n => navItem(n, null, "menu-item")).join("")}</ul></div>`
+                     : `<div class="drawer__sec"><a class="bw-btn bw-btn--primary bw-btn--block" href="#/sign-in">Sign in</a></div>`}
+        <div class="drawer__sec"><h2 class="t-label faint">Explore Warhammer</h2>${propLinks()}</div>
+        <div class="drawer__sec"><button class="menu-item" data-action="open-lang"><span class="flag" aria-hidden="true">${flag(l.code)}</span><span>${esc(l.region)} - ${esc(l.lang)}</span></button></div>
+      </div>
+    </div>`;
+  }
+
+  /* ---------------- Footer ---------------- */
+  const footer = () => `
+    <footer class="gf" role="contentinfo">
+      <div class="wrap">
+        <ul class="gf__links">
+          <li>${ext(URLS.privacy, "Privacy Policy")}</li>
+          <li>${ext(URLS.cookie, "Cookie Notice")}</li>
+          <li><button type="button" data-action="open-cookies">Cookie Preferences</button></li>
+          <li>${ext(URLS.terms, "Terms and Conditions")}</li>
+        </ul>
+        <p class="gf__copy">© Copyright Games Workshop Limited 2027. Any use of website content to train generative artificial intelligence (AI) technologies is expressly prohibited.</p>
+      </div>
+    </footer>`;
+
+  /* ---------------- Layouts ---------------- */
+  const fullPage = body => `<a class="skip" href="#main">Skip to content</a>${header()}<main id="main" tabindex="-1" class="hub">${flashHtml()}${body}</main>${footer()}${rewardPrompt()}`;
+
+  function accountPage({ active, crumbs, title, intro, body }) {
+    const activeLabel = (NAV.find(n => n.id === active) || {}).label || "";
+    const crumbHtml = `<nav aria-label="Breadcrumb"><ol class="crumbs"><li><a href="#/">My Account</a></li>${crumbs.map((c, i) => i === crumbs.length - 1 ? `<li><span aria-current="page">${c[0]}</span></li>` : `<li><a href="${c[1]}">${c[0]}</a></li>`).join("")}</ol></nav>`;
+    return `<a class="skip" href="#main">Skip to content</a>${header()}
+    <div class="wrap acct">
+      <aside class="lhn" id="lhn">
+        <button class="bw-btn bw-btn--outline lhn__toggle" data-action="toggle-lhn" aria-expanded="false" aria-controls="lhn-nav"><span class="row">${ico("grid")}<span>My Account: <strong>${activeLabel}</strong></span></span>${ico("chevDown")}</button>
+        <nav class="lhn__nav" id="lhn-nav" aria-label="My Account">
+          <p class="t-label lhn__title">My Account ${pin("L1")}</p>
+          <ul class="lhn__list">${NAV.map(n => navItem(n, active, "lhn__item")).join("")}</ul>
+        </nav>
+      </aside>
+      <main id="main" tabindex="-1">
+        ${crumbHtml}
+        <div class="page-head"><h1 class="t-title">${title}</h1>${intro ? `<p>${intro}</p>` : ""}</div>
+        ${flashHtml()}
+        ${body}
+      </main>
+    </div>${footer()}${rewardPrompt()}`;
+  }
+
+  function flashHtml() {
+    if (!flash) return "";
+    const f = flash; flash = null;
+    return `<div class="wrap" style="padding-top:16px;padding-bottom:0;${f.inline ? "padding:0;margin-bottom:24px" : ""}">${alertBox(f.type, f.title, f.msg, true)}</div>`;
+  }
+  const alertBox = (type, title, msg, dismiss) => `<div class="alert alert--${type}" role="${type === "error" ? "alert" : "status"}">${ico(type === "success" ? "checkCircle" : type === "error" ? "alert" : "info")}<div>${title ? `<strong>${title}</strong>` : ""}${msg || ""}</div>${dismiss ? `<button class="alert__close" data-action="dismiss" aria-label="Dismiss">${ico("close", "ico--sm")}</button>` : ""}</div>`;
+
+  /* =======================================================================
+     HUB 1 – Signed out
+     ======================================================================= */
+  function hubSignedOut() {
+    return fullPage(`
+    <section class="hub-hero">
+      <div class="wrap">
+        <div>
+          <p class="t-label faint">My Warhammer ${pin("01")}</p>
+          <h1 class="t-display">One account for your whole Warhammer hobby</h1>
+          <p class="lead">Sign in once to manage your details, read your digital codexes and battletomes, redeem codes and manage Warhammer+ – then take the same account across every Warhammer app and site.</p>
+          <div class="row">
+            <a class="bw-btn bw-btn--primary" href="#/sign-in">${ico("user", "ico--sm")}Sign in</a>
+            <a class="bw-btn bw-btn--outline" href="#/sign-in?mode=create">Create an account</a>
+            ${pin("02")}
+          </div>
+        </div>
+        ${ph("Hero image 4:3 · Warhammer ecosystem")}
+      </div>
+    </section>
+
+    <section class="wrap hub-sec" aria-labelledby="why-h">
+      <div class="sec-head"><div><h2 id="why-h" class="t-heading">What you can do with your account</h2><p>Everything sits behind a single Warhammer sign-in.</p></div></div>
+      <div class="grid grid-4">
+        ${[["book", "Your digital library", "Read the codexes and battletomes you own, on any device."],
+           ["star", "Warhammer+", "Manage your subscription, rewards and payment details."],
+           ["gift", "Redeem codes", "Unlock content from books, gift vouchers and promotions."],
+           ["box", "Orders", "Track and review your Warhammer.com orders."]]
+          .map(([i, t, d]) => `<div class="benefit card"><span class="ico-box">${ico(i)}</span><h3 class="t-heading">${t}</h3><p>${d}</p></div>`).join("")}
+      </div>
+    </section>
+
+    <section class="wrap hub-sec" aria-labelledby="eco-h">
+      <div class="sec-head"><div><p class="t-label faint">The Warhammer ecosystem ${pin("03")}</p><h2 id="eco-h" class="t-title" style="margin-top:4px">Explore the world of Warhammer</h2><p>One sign-in works across the stores, apps, shows and stories below.</p></div></div>
+      <div class="grid grid-4">${PROPERTIES.map(p => propTile(p)).join("")}</div>
+    </section>
+
+    <section class="wrap hub-sec">
+      <div class="band">
+        <div><h2 class="t-title">Ready to pick up where you left off?</h2><p>Sign in with your Warhammer account, or create one in under a minute.</p></div>
+        <div class="row"><a class="bw-btn bw-btn--primary" href="#/sign-in">Sign in</a><a class="bw-btn bw-btn--outline" href="#/sign-in?mode=create">Create an account</a></div>
+      </div>
+      ${notes([
+        ["01", "Hub 1 (signed out). Full-width, no left-hand navigation. Primary focus is sign in."],
+        ["02", "Both CTAs hand off to the Games Workshop single sign-on (SSO), replicated on the next screen."],
+        ["03", "Signposts to ~12 Warhammer properties. Final list, imagery and copy to be defined."],
+        ["G1–G2", "Global nav: properties menu (TBC) and region / language selector (26 locales)."]
+      ])}
+    </section>`);
+  }
+  const propTile = (p, compact) => {
+    const attrs = p.url !== "#" ? `href="${p.url}" target="_blank" rel="noopener"` : `href="#" data-action="tbc"`;
+    return `<a class="tile" ${attrs}>${ph("Image 16:9")}<div class="tile__body"><h3 class="t-heading">${p.name}</h3>${compact ? "" : `<p>${p.desc}</p>`}<span class="tile__cta">Visit${p.url !== "#" ? '<span class="ext" aria-hidden="true"></span>' : ""}</span></div></a>`;
+  };
+
+  /* =======================================================================
+     SSO replica
+     ======================================================================= */
+  function signIn(q) {
+    const create = q.get("mode") === "create";
+    return `
+    <main id="main" class="sso" tabindex="-1">
+      <div class="sso__card">
+        <div class="sso__brand"><img src="assets/warhammer-logo-white.png" alt="Warhammer"><span class="t-label">Warhammer account</span></div>
+        <div class="sso__body">
+          <h1 class="t-title">${create ? "Create your account" : "Sign in"}</h1>
+          <p>${create ? "One account for My Warhammer, Warhammer+ and the Warhammer apps." : "Use your Warhammer account to continue to My Warhammer."}</p>
+          <div class="alert alert--error" id="sso-error" hidden role="alert">${ico("alert")}<div><strong>Check your details</strong><span id="sso-error-msg"></span></div></div>
+          <form class="stack" data-form="signin" novalidate>
+            ${create ? `<div class="fields"><div class="bw-field"><label for="sso-first">First name</label><input class="bw-input" id="sso-first" autocomplete="given-name"></div><div class="bw-field"><label for="sso-last">Last name</label><input class="bw-input" id="sso-last" autocomplete="family-name"></div></div>` : ""}
+            <div class="bw-field"><label for="sso-email">Email address</label><input class="bw-input" id="sso-email" type="email" autocomplete="username" placeholder="name@example.com" value="${create ? "" : esc(S.user.email)}"></div>
+            <div class="bw-field"><label for="sso-pw">Password</label><div class="pw-wrap"><input class="bw-input" id="sso-pw" type="password" autocomplete="${create ? "new-password" : "current-password"}"><button type="button" class="bw-btn bw-btn--ghost bw-btn--sm" data-action="toggle-pw">Show</button></div>
+              ${create ? "<small>At least 8 characters, with a number and a symbol.</small>" : `<small><a href="#" data-action="tbc">Forgotten your password?</a></small>`}</div>
+            ${create ? `<label class="check"><input type="checkbox" id="sso-news"> Send me the Warhammer newsletter</label>` : `<label class="check"><input type="checkbox" checked> Keep me signed in</label>`}
+            <button class="bw-btn bw-btn--primary bw-btn--block" type="submit" id="sso-submit">${create ? "Create account" : "Sign in"}</button>
+          </form>
+          <div class="or">or</div>
+          <a class="bw-btn bw-btn--outline bw-btn--block" href="#/sign-in${create ? "" : "?mode=create"}">${create ? "I already have an account" : "Create an account"}</a>
+          <div class="sso__meta"><a href="#/">← Back to My Warhammer</a>${ext(URLS.privacy, "Privacy")}${ext(URLS.terms, "Terms")}</div>
+          <div class="bw-note note-inline" style="margin-top:24px"><b>S1</b><span>Replica of the Games Workshop single sign-on, shown only to place it in the flow. Owned by the SSO team: out of scope. Any email + password continues to Hub 2.</span></div>
+        </div>
+      </div>
+    </main>`;
+  }
+
+  /* =======================================================================
+     HUB 2 – Signed in
+     ======================================================================= */
+  function hubSignedIn() {
+    const sub = hasPlus();
+    const ownedCount = S.owned.length;
+    const pn = PLANS[S.plan].name;
+    const subLine = !S.subscribed ? "Not subscribed to Warhammer+"
+      : S.lapsed ? `${pn} has ended`
+      : S.cancelled ? `${pn} ends on ${nextBilling()}`
+      : S.provider !== "web" ? `${pn} · billed through ${PROVIDERS[S.provider].name}`
+      : `${pn} · renews ${nextBilling()}`;
+    const acctTiles = [
+      ["user", "My Details", "Name, phone, addresses and password.", "#/account/details"],
+      ["star", "My Subscriptions", S.subscribed ? subLine : "Discover what Warhammer+ includes.", "#/account/subscriptions"],
+      ["book", "My Library", `${ownedCount} book${ownedCount === 1 ? "" : "s"} unlocked to read.`, "#/account/library"],
+      ["gift", "Redeem a Code", "Codex, battletome, gift and promo codes.", "#/account/redeem"]
+    ];
+    const feature = sub
+      ? `<a class="tile tile--feature" href="#/account/subscriptions">
+           <div class="tile__body"><span class="tag tag--accent">${ico("star", "ico--sm")}Subscriber exclusive</span><h2 class="t-title">Claim your Year 6 subscriber rewards</h2><p>Choose your subscriber-only miniature and get the Warhammer Yearbook as part of your annual rewards.</p><span class="tile__cta">View your rewards ${ico("arrowRight", "ico--sm")}</span></div>
+           ${ph("Image · subscriber rewards")}
+         </a>`
+      : `<a class="tile tile--feature" href="#/account/subscriptions">
+           <div class="tile__body"><span class="tag">Warhammer+</span><h2 class="t-title">Get more Warhammer with Warhammer+</h2><p>Animated series, Warhammer TV, the Vault, the full rules in the apps and exclusive subscriber miniatures.</p><span class="tile__cta">See what's included ${ico("arrowRight", "ico--sm")}</span></div>
+           ${ph("Image · Warhammer+ promo")}
+         </a>`;
+    const plusTiles = [["tv", "Warhammer TV", "Painting tutorials, battle reports and animation."], ["archive", "Warhammer Vault", "Back catalogue of books and White Dwarf."], ["phoneApp", "The Apps", "Full rules and army builders for 40,000 & Age of Sigmar."]];
+    return fullPage(`
+    <section class="welcome">
+      <div class="wrap">
+        <span class="avatar avatar--lg">${esc(initials())}</span>
+        <div><p class="t-label faint">My Warhammer ${pin("01")}</p><h1 class="t-title">Welcome back, ${esc(S.user.first)}</h1><p class="muted" style="margin-top:4px">${sub && !S.cancelled ? ico("star", "ico--sm") + " " : ""}${subLine}</p></div>
+      </div>
+    </section>
+
+    <section class="wrap hub-sec" aria-labelledby="acct-h">
+      <div class="sec-head"><h2 id="acct-h" class="t-heading">Your account ${pin("02")}</h2></div>
+      <div class="grid grid-4">
+        ${acctTiles.map(([i, t, d, h]) => `<a class="tile tile--acct" href="${h}"><span class="ico-box">${ico(i)}</span><div class="tile__body"><h3 class="t-heading">${t}</h3><p>${d}</p></div></a>`).join("")}
+      </div>
+      <div class="row" style="margin-top:16px">${ext(URLS.orders, "Order history", "bw-btn bw-btn--ghost")}${ext(URLS.contact, "Contact us", "bw-btn bw-btn--ghost")}</div>
+    </section>
+
+    <section class="wrap hub-sec" aria-label="Warhammer+">${feature} ${pin("03")}</section>
+
+    <section class="wrap hub-sec" aria-labelledby="plus-h">
+      <div class="sec-head"><div><h2 id="plus-h" class="t-heading">${sub ? "Included with your Warhammer+ subscription" : "Unlock with Warhammer+"}</h2><p>${sub ? "Jump straight back in." : "Subscribe to Warhammer+ to get access to all of these."}</p></div></div>
+      <div class="grid grid-3">
+        ${plusTiles.map(([i, t, d]) => `<a class="tile" href="${sub ? "#" : "#/account/subscriptions"}" ${sub ? 'data-action="tbc"' : ""}>
+          ${ph("Image 16:9")}${sub ? "" : `<span class="tag tag--line tile__lock">${ico("lock", "ico--sm")}Warhammer+</span>`}
+          <div class="tile__body"><h3 class="t-heading">${t}</h3><p>${d}</p><span class="tile__cta">${sub ? "Open" : "Find out more"} ${ico("arrowRight", "ico--sm")}</span></div></a>`).join("")}
+      </div>
+    </section>
+
+    <section class="wrap hub-sec" aria-labelledby="eco2-h">
+      <div class="sec-head"><div><h2 id="eco2-h" class="t-heading">Explore Warhammer ${pin("04")}</h2><p>Your account works across all of these.</p></div></div>
+      <div class="grid grid-4">${PROPERTIES.slice(0, 8).map(p => propTile(p, true)).join("")}</div>
+      ${notes([
+        ["01", "Hub 2 (signed in). Full-width, no left-hand navigation; the avatar menu (G3) gives access to every section."],
+        ["02", "Shortcut tiles to each My Warhammer section. Tile content and order to be defined."],
+        ["03", "Varies by Warhammer+ status. Toggle 'Warhammer+' in the prototype panel to compare."],
+        ["04", "Ecosystem signposts. Personalisation rules TBC (e.g. by owned books or apps used)."]
+      ])}
+    </section>`);
+  }
+
+  /* =======================================================================
+     MY DETAILS
+     ======================================================================= */
+  function details() {
+    const u = S.user;
+    const addr = S.addresses.map(a => `
+      <div class="addr">
+        <div class="row row--between"><strong>${esc(a.name)}</strong>${a.def ? '<span class="tag tag--accent">Default</span>' : ""}</div>
+        <address>${[a.line1, a.line2, a.city, a.county, a.postcode, a.country].filter(Boolean).map(esc).join("<br>")}</address>
+        <div class="row"><button class="bw-btn bw-btn--ghost bw-btn--sm" data-action="edit-address" data-id="${a.id}">${ico("edit", "ico--sm")}Edit</button>
+        <button class="bw-btn bw-btn--ghost bw-btn--sm" data-action="remove-address" data-id="${a.id}">${ico("trash", "ico--sm")}Remove</button></div>
+      </div>`).join("");
+    return accountPage({
+      active: "details", crumbs: [["My Details"]], title: "My Details",
+      intro: "Keep your personal details, sign-in and delivery addresses up to date.",
+      body: `
+      <div class="two-col">
+        <div class="stack-lg">
+          <section class="card" aria-labelledby="pd-h">
+            <div class="card__head"><div><h2 id="pd-h" class="t-heading">Personal details ${pin("01")}</h2><p>How we address you and how we can reach you about orders.</p></div></div>
+            <form data-form="personal" novalidate>
+              <div id="pd-msg"></div>
+              <div class="fields" style="margin-top:0">
+                ${field("pd-first", "First name", u.first, { ac: "given-name", req: true })}
+                ${field("pd-last", "Last name", u.last, { ac: "family-name", req: true })}
+                <div class="bw-field span-2"><label for="pd-phone">Phone number <span class="muted" style="font-weight:400">(optional)</span></label>
+                  <div class="row" style="flex-wrap:nowrap;gap:8px">
+                    <select class="bw-input" id="pd-code" style="width:110px" aria-label="Country code">${["+44", "+1", "+61", "+33", "+49", "+34", "+39", "+81", "+82"].map(c => `<option${c === u.phoneCode ? " selected" : ""}>${c}</option>`).join("")}</select>
+                    <input class="bw-input" id="pd-phone" type="tel" autocomplete="tel-national" value="${esc(u.phone)}" aria-describedby="pd-phone-help">
+                  </div>
+                  <small id="pd-phone-help">Used only for delivery updates and account security.</small></div>
+              </div>
+              <div class="card__foot"><button class="bw-btn bw-btn--outline" type="reset" data-action="reset-personal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit">Save changes</button></div>
+            </form>
+          </section>
+
+          <section class="card" aria-labelledby="si-h">
+            <div class="card__head"><div><h2 id="si-h" class="t-heading">Sign-in details ${pin("02")}</h2><p>Used to sign in to My Warhammer and all Warhammer apps.</p></div></div>
+            <div class="stack">
+              <div class="bw-field"><span class="bw-field__label" id="em-l">Email address</span>
+                <div class="readonly-row" aria-labelledby="em-l">${ico("lock", "ico--sm")}<span>${esc(u.email)}</span></div>
+                <small>Need to change your email? Please ${ext(URLS.contact, "contact Customer Services")}.</small></div>
+              <div class="divider" style="margin:8px 0"></div>
+              <div class="row row--between" style="align-items:flex-start">
+                <div><span class="bw-field__label" style="font:600 13px/18px var(--font-sans)">Password</span><p class="muted t-small" style="margin-top:4px">We'll email you a secure link to set a new password.</p></div>
+                <button class="bw-btn bw-btn--outline" data-action="change-password">${ico("mail", "ico--sm")}Change password</button>
+              </div>
+              <div id="pw-msg"></div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="ad-h">
+            <div class="card__head"><div><h2 id="ad-h" class="t-heading">Saved addresses ${pin("03")}</h2><p>Used for delivery and billing at checkout.</p></div></div>
+            <div class="addr-grid">
+              ${addr}
+              <button class="addr addr--add" data-action="add-address">${ico("plus")}<span>Add a new address</span></button>
+            </div>
+          </section>
+
+          <section class="card danger-zone" aria-labelledby="del-h">
+            <div class="card__head"><div><h2 id="del-h" class="t-heading">Delete account ${pin("04")}</h2><p>Permanently delete your Warhammer account and the data linked to it. This can't be undone.</p></div></div>
+            <button class="bw-btn bw-btn--danger" data-action="delete-account">${ico("trash", "ico--sm")}Delete my account</button>
+          </section>
+        </div>
+
+        <div class="stack-lg">
+        <section class="card" aria-labelledby="nl-h">
+          <h2 id="nl-h" class="t-heading">Warhammer Newsletter ${pin("06")}</h2>
+          ${S.newsletter
+            ? `<div class="alert alert--success" style="margin:12px 0" role="status">${ico("checkCircle")}<div><strong>You're subscribed</strong>Look out for the latest news, promotions and hobby tips in your inbox.</div></div>
+               <button class="bw-btn bw-btn--ghost" data-action="newsletter" data-v="0">Unsubscribe</button>`
+            : `<p class="muted" style="margin:8px 0 12px">Sign up to the Warhammer Newsletter for the latest news, promotions, hobby tips and more.</p>
+               <p class="t-small muted" style="margin-bottom:16px">Check out our ${ext(URLS.privacy, "privacy notice")} for details on how we'll use your information, and how we keep your data safe from marauding Orks.</p>
+               <button class="bw-btn bw-btn--secondary bw-btn--block" data-action="newsletter" data-v="1">${ico("mail", "ico--sm")}Subscribe</button>`}
+        </section>
+        <aside class="card help-card" aria-labelledby="help-h">
+          ${ph("Image 16:9")}
+          <h2 id="help-h" class="t-heading">Need a hand? ${pin("05")}</h2>
+          <p class="muted" style="margin:8px 0 16px">If you've got a question about your account, an order or a subscription, or something isn't working as it should, our Customer Services team is here to help.</p>
+          ${ext(URLS.contact, "Contact Customer Services", "bw-btn bw-btn--secondary bw-btn--block")}
+        </aside>
+        </div>
+      </div>
+      ${notes([
+        ["01", "First / last name and phone are editable. Inline validation; success message on save."],
+        ["02", "Email is read-only. Password change triggers an SSO email; the reset journey itself is out of scope."],
+        ["03", "Add and edit happen in a modal so the customer stays in this section."],
+        ["04", "Destructive. Needs explicit confirmation in a modal before deletion."],
+        ["05", "Editorial: signposts Customer Services (warhammer.com/contact-us)."],
+        ["06", "Newsletter sign-up, as on the live site. Live hands off to an external email preference centre and can't show whether you're already subscribed; this shows the ideal (status shown in place)."]
+      ])}`
+    });
+  }
+  function field(id, label, value, o = {}) {
+    return `<div class="bw-field ${o.span ? "span-2" : ""}"><label for="${id}">${label}${o.opt ? ' <span class="muted" style="font-weight:400">(optional)</span>' : ""}</label>
+      <input class="bw-input" id="${id}" name="${id}" value="${esc(value || "")}" ${o.ac ? `autocomplete="${o.ac}"` : ""} ${o.req ? 'required aria-required="true"' : ""} ${o.type ? `type="${o.type}"` : ""}>
+      <small class="bw-field__error" id="${id}-err" hidden></small></div>`;
+  }
+
+  function addressModal(id) {
+    const a = S.addresses.find(x => x.id === id) || { name: S.user.first + " " + S.user.last, country: "United Kingdom", def: S.addresses.length === 0 };
+    const editing = !!id;
+    openModal(`
+      <form data-form="address" data-id="${id || ""}" novalidate>
+        <div class="modal__head"><div><h2 class="t-title" id="m-title">${editing ? "Edit address" : "Add a new address"}</h2></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+        <div class="modal__body"><div class="fields">
+          ${field("ad-name", "Full name", a.name, { span: true, ac: "name", req: true })}
+          <div class="bw-field span-2"><label for="ad-country">Country</label><select class="bw-input" id="ad-country" autocomplete="country-name">${["United Kingdom", "Ireland", "United States", "Canada", "Australia", "New Zealand", "France", "Germany", "Spain", "Italy"].map(c => `<option${c === a.country ? " selected" : ""}>${c}</option>`).join("")}</select></div>
+          ${field("ad-line1", "Address line 1", a.line1, { span: true, ac: "address-line1", req: true })}
+          ${field("ad-line2", "Address line 2", a.line2, { span: true, ac: "address-line2", opt: true })}
+          ${field("ad-city", "Town / city", a.city, { ac: "address-level2", req: true })}
+          ${field("ad-county", "County", a.county, { ac: "address-level1", opt: true })}
+          ${field("ad-postcode", "Postcode", a.postcode, { ac: "postal-code", req: true })}
+          <div class="span-2"><label class="check"><input type="checkbox" id="ad-def" ${a.def ? "checked" : ""}> Make this my default address</label></div>
+        </div></div>
+        <div class="modal__foot"><button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit">${editing ? "Save address" : "Add address"}</button></div>
+      </form>`, "lg");
+  }
+
+  /* =======================================================================
+     MY LIBRARY
+     ======================================================================= */
+  function library() {
+    const n40 = BOOKS.filter(b => b.system === S40).length, naos = BOOKS.length - n40;
+    return accountPage({
+      active: "library", crumbs: [["My Library"]], title: "My Library",
+      intro: "Every Warhammer 40,000 codex and Age of Sigmar battletome, from 9th edition onwards, in one place. Read the ones you own, or find the ones you don't in the Warhammer store.",
+      body: `
+      <div class="lib-tools">
+        <div class="bw-field"><label for="lib-q">Search the library ${pin("01")}</label>
+          <div class="search">${ico("search")}<input class="bw-input" id="lib-q" type="search" placeholder="Search by title, e.g. Space Marines" value="${esc(lib.q)}" autocomplete="off"><button class="bw-btn bw-btn--ghost clear" data-action="lib-clear" aria-label="Clear search" ${lib.q ? "" : "hidden"}>${ico("close", "ico--sm")}</button></div>
+        </div>
+        <div class="sort"><label for="lib-sort">Sort by ${pin("02")}</label>
+          <select class="bw-input" id="lib-sort">
+            ${[["title-asc", "Title A–Z"], ["title-desc", "Title Z–A"], ["date-desc", "Release date: newest"], ["date-asc", "Release date: oldest"]].map(([v, l]) => `<option value="${v}"${lib.sort === v ? " selected" : ""}>${l}</option>`).join("")}
+          </select></div>
+      </div>
+      <div class="lib-bar">
+        <div class="chips" role="group" aria-label="Filter by game">
+          ${[["all", "All", BOOKS.length], ["40k", S40, n40], ["aos", SAOS, naos]].map(([v, l, c]) => `<button class="chip" data-action="lib-sys" data-v="${v}" aria-pressed="${lib.sys === v}">${l} <span class="count">${c}</span></button>`).join("")}
+          ${pin("03")}
+        </div>
+        <label class="check"><span class="switch"><input type="checkbox" id="lib-owned" ${lib.ownedOnly ? "checked" : ""}><span></span></span> Show only books I own</label>
+      </div>
+      <p class="sr-only" aria-live="polite" id="lib-live"></p>
+      <div id="lib-results">${libraryResults()}</div>
+      <section class="card card--wash" style="margin-top:16px">
+        <div class="row row--between"><div><h2 class="t-heading">Got a code in a printed codex or battletome?</h2><p class="muted t-small" style="margin-top:4px">Redeem it to unlock the digital edition in your library.</p></div><a class="bw-btn bw-btn--secondary" href="#/account/redeem">${ico("gift", "ico--sm")}Redeem a code</a></div>
+      </section>
+      ${notes([
+        ["01", "Search matches any part of the title as you type (case-insensitive)."],
+        ["02", "Sort by title or release date; applies to both groups. Live site shows no release dates: order follows the live default and the year comes from the store URL."],
+        ["03", "Filter by game. 'Show only books I own' hides the store group."],
+        ["04", "Owned books are grouped first and open the digital edition; others link to the matching Warhammer store page in a new tab."]
+      ])}`
+    });
+  }
+  function libraryResults() {
+    const q = lib.q.trim().toLowerCase();
+    let list = BOOKS.filter(b => (lib.sys === "all" || b.sysShort === lib.sys) && (!q || b.title.toLowerCase().includes(q)));
+    const sorters = {
+      "title-asc": (a, b) => a.title.localeCompare(b.title), "title-desc": (a, b) => b.title.localeCompare(a.title),
+      "date-desc": (a, b) => a.rank - b.rank, "date-asc": (a, b) => b.rank - a.rank
+    };
+    list.sort(sorters[lib.sort]);
+    const owned = list.filter(b => S.owned.includes(b.id));
+    const rest = lib.ownedOnly ? [] : list.filter(b => !S.owned.includes(b.id));
+    const live = $("#lib-live"); if (live) live.textContent = `${owned.length} owned and ${rest.length} other books shown`;
+    if (!owned.length && !rest.length) {
+      return `<div class="empty">${ico("search", "ico--lg")}<h2 class="t-heading" style="margin-top:8px">No books match ${q ? `“${esc(lib.q)}”` : "these filters"}</h2><p>Try a different spelling, or clear your search and filters.</p><button class="bw-btn bw-btn--outline" data-action="lib-reset">Clear search and filters</button></div>`;
+    }
+    const shown = rest.slice(0, lib.limit);
+    return `
+      <section class="lib-group" aria-labelledby="own-h">
+        <div class="lib-group__head"><h2 id="own-h" class="t-heading">In your library ${pin("04")}</h2><span class="t-small">${owned.length} book${owned.length === 1 ? "" : "s"}</span></div>
+        ${owned.length ? `<div class="books">${owned.map(bookCard).join("")}</div>` : `<p class="muted">You don't own any books that match. ${q || lib.sys !== "all" ? "" : `<a href="#/account/redeem">Redeem a code</a> to add one.`}</p>`}
+      </section>
+      ${lib.ownedOnly ? "" : `
+      <section class="lib-group" aria-labelledby="store-h">
+        <div class="lib-group__head"><h2 id="store-h" class="t-heading">Available in the Warhammer store</h2><span class="t-small">${rest.length} book${rest.length === 1 ? "" : "s"}</span></div>
+        ${rest.length ? `<div class="books">${shown.map(bookCard).join("")}</div>` : `<p class="muted">You own every book that matches. Nice.</p>`}
+        ${rest.length > shown.length ? `<div class="row" style="justify-content:center;margin-top:32px;flex-direction:column;gap:8px"><span class="t-small muted">Showing ${shown.length} of ${rest.length}</span><button class="bw-btn bw-btn--outline" data-action="lib-more">Show more books</button></div>` : ""}
+      </section>`}`;
+  }
+  function bookCard(b) {
+    const owned = S.owned.includes(b.id);
+    const href = owned ? `#/account/library/read/${b.id}` : (b.url || URLS.storeSearch(b.title));
+    const coverTitle = b.title.replace(/^(Codex Supplement|Codex|Battletome|Order Battletome|Destruction Battletome|Chaos Battletome|Death Battletome): /, "");
+    return `<a class="book ${owned ? "book--owned" : ""}" href="${href}" ${owned ? "" : 'target="_blank" rel="noopener"'}>
+      <div class="bw-ph book__cover"><span class="sys">${b.sysShort === "40k" ? "40,000" : "Age of Sigmar"}</span><span class="cv-title">${esc(coverTitle)}</span><span>Cover 3:4</span></div>
+      ${owned ? `<span class="tag tag--success book__badge">${ico("check", "ico--sm")}Owned</span>` : ""}
+      <div class="book__meta"><span class="t-label">${b.system} · ${b.edition}</span><strong>${esc(b.title)}</strong><small>Released ${b.year}</small>
+        <span class="book__cta">${owned ? `${ico("book", "ico--sm")}Read now` : `Buy in store<span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens Warhammer store in a new tab)</span>`}</span></div>
+    </a>`;
+  }
+  function reader(id) {
+    const b = BOOKS.find(x => x.id === id);
+    if (!b) return notFound();
+    return accountPage({
+      active: "library", crumbs: [["My Library", "#/account/library"], [esc(b.title)]], title: esc(b.title),
+      intro: `${b.system} · ${b.edition}`,
+      body: `${ph("Existing digital codex / battletome reader opens here", "", "reader")}
+        <div class="row" style="margin-top:24px"><a class="bw-btn bw-btn--outline" href="#/account/library">${ico("chevLeft", "ico--sm")}Back to My Library</a></div>
+        ${notes([["01", "Owned titles hand off to the existing digital reader. Open question: same tab, new tab, or in-app viewer?"]])}`
+    });
+  }
+
+  /* =======================================================================
+     REDEEM A CODE
+     ======================================================================= */
+  const CODES = {
+    CODEX2026: { type: "book", book: "codex-adeptus-custodes-11th-edition" },
+    BATTLETOME26: { type: "book", book: "death-battletome-nighthaunt-4th-edition" },
+    WHPLUSGIFT: { type: "plus" },
+    PROMO10: { type: "promo" },
+    USGIFT01: { type: "currency" },
+    USED1234: { type: "error", msg: "This code has already been redeemed. Each code can only be used once." },
+    EXPIRED01: { type: "error", msg: "This code expired on 31 October 2026 and can no longer be redeemed." },
+    MAXED10: { type: "error", msg: "You've reached the maximum number of redemptions for this promotional code." },
+    ERROR500: { type: "error", title: "Nurglings in the system", msg: "Something went wrong on our side. Please try again in a moment." }
+  };
+  function redeemCode(raw) {
+    const code = raw.toUpperCase().replace(/[\s-]/g, "");
+    if (!code) return { ok: false, field: "Enter your code to continue." };
+    if (code.length < 6 || !/^[A-Z0-9]+$/.test(code)) return { ok: false, field: "Codes are at least 6 letters and numbers. Check for typos and try again." };
+    const c = CODES[code];
+    if (!c) return { ok: false, title: "We don't recognise that code", msg: "Check the code matches the one printed on your card or in your book (letters and numbers only). If it still doesn't work, contact Customer Services." };
+    if (c.type === "error") return { ok: false, title: c.title || "This code can't be used", msg: c.msg };
+    if (c.type !== "book" && S.subscribed && !S.lapsed && S.provider !== "web")
+      return { ok: false, title: "This code can't be added to your subscription", msg: `Your subscription is billed through ${PROVIDERS[S.provider].name}, so gift vouchers and promo codes can't be applied to it here.`, cta: { label: "Go to My Subscriptions", href: "#/account/subscriptions" } };
+    if (c.type === "currency") return { ok: false, title: "This voucher is for a different region", msg: "The voucher's currency doesn't match your account's region. Check your region, or contact Customer Services for help." };
+    if (c.type === "promo" && (!S.subscribed || S.lapsed)) return { ok: false, title: "You need an active Warhammer+ subscription", msg: "Promo codes are applied to an existing Warhammer+ subscription.", cta: { label: "Subscribe now", href: URLS.plus, ext: true } };
+    if (c.type === "book") {
+      const b = BOOKS.find(x => x.id === c.book);
+      if (S.owned.includes(b.id)) return { ok: false, title: "You already own this book", msg: `${b.title} is already in your library.` };
+      S.owned.push(b.id); save();
+      return { ok: true, kind: "book", book: b, title: `${b.title} has been added to your library`, msg: "You can read the digital edition now on any device signed in to your Warhammer account." };
+    }
+    if (c.type === "plus") {
+      S.subscribed = true; S.cancelled = false; S.lapsed = false; S.plan = "annual"; save();
+      return { ok: true, kind: "plus", title: "12 months of Warhammer+ added", msg: "Your gift voucher has been applied. Your Warhammer+ subscription now runs until 18 December 2027." };
+    }
+    return { ok: true, kind: "promo", title: "Promo code applied", msg: "10% off your next Warhammer+ renewal has been added to your account." };
+  }
+  const ctaHtml = c => !c ? "" : `<div style="margin-top:8px">${c.ext ? ext(c.href, c.label, "link") : `<a class="link" href="${c.href}">${c.label}</a>`}</div>`;
+  function redeem() {
+    const r = ui.redeem;
+    let result = "";
+    if (r && r.ok) {
+      result = `<div class="card success-hero" role="status" aria-live="polite">
+        <span class="tick">${ico("check", "ico--lg")}</span><h2 class="t-title">${esc(r.title)}</h2><p>${esc(r.msg)}</p>
+        <div class="row">${r.kind === "book" ? `<a class="bw-btn bw-btn--primary" href="#/account/library/read/${r.book.id}">${ico("book", "ico--sm")}Read now</a><a class="bw-btn bw-btn--outline" href="#/account/library">Go to My Library</a>`
+          : `<a class="bw-btn bw-btn--primary" href="#/account/subscriptions">View my subscription</a>`}
+          <button class="bw-btn bw-btn--ghost" data-action="redeem-another">Redeem another code</button></div></div>`;
+    }
+    return accountPage({
+      active: "redeem", crumbs: [["Redeem a Code"]], title: "Redeem a Code",
+      intro: "Redeem a code from your codex or battletome, a Warhammer+ gift voucher or a promotional code.",
+      body: `<div class="two-col"><div class="stack-lg">
+        ${r && r.ok ? result : `
+        <section class="card">
+          <form data-form="redeem" novalidate>
+            ${r && !r.ok && r.title ? `<div style="margin-bottom:16px">${alertBox("error", esc(r.title), `<span>${esc(r.msg)}</span>${ctaHtml(r.cta)}`)}</div>` : ""}
+            <div class="bw-field"><label for="rc-code">Your code ${pin("01")}</label>
+              <div class="redeem-box"><input class="bw-input" id="rc-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" value="${esc(r ? r.value : "")}" aria-describedby="rc-help rc-err" ${r && !r.ok ? 'aria-invalid="true"' : ""}>
+              <button class="bw-btn bw-btn--primary" type="submit" id="rc-btn">Redeem code</button></div>
+              <small class="bw-field__error" id="rc-err" ${r && r.field ? "" : "hidden"}>${r && r.field ? ico("alert", "ico--sm") + esc(r.field) : ""}</small>
+              <small id="rc-help">Letters and numbers only – we'll ignore spaces and dashes.</small></div>
+          </form>
+        </section>`}
+        <section aria-labelledby="ct-h">
+          <h2 id="ct-h" class="t-heading" style="margin-bottom:16px">What can I redeem?</h2>
+          <div class="code-types">
+            <div class="code-type">${ico("book")}<strong>Codexes & battletomes</strong><p>The code inside a printed book unlocks its digital edition in My Library.</p></div>
+            <div class="code-type">${ico("ticket")}<strong>Warhammer+ gift vouchers</strong><p>Adds subscription time to your Warhammer+ account.</p></div>
+            <div class="code-type">${ico("sparkle")}<strong>Promotional codes</strong><p>Special offers and promotional items from Games Workshop.</p></div>
+          </div>
+          <div class="alert alert--info" style="margin-top:16px">${ico("info")}<div>Codex and battletome codes included in Army Box Sets become redeemable when the individual book is released.</div></div>
+        </section>
+      </div>
+      <aside class="card help-card"><h2 class="t-heading">Having trouble with a code?</h2><p class="muted" style="margin:8px 0 16px">If your code isn't working, or you've lost it, our Customer Services team can help.</p>${ext(URLS.contact, "Contact Customer Services", "bw-btn bw-btn--secondary bw-btn--block")}</aside></div>
+      ${notes([
+        ["01", "Demo codes: CODEX2026 / BATTLETOME26 (book), WHPLUSGIFT (Warhammer+ gift), PROMO10 (promo, needs a subscription), USGIFT01 (wrong currency), USED1234 (already used), EXPIRED01 (expired), MAXED10 (max redemptions), ERROR500 (system error). Gift and promo codes are refused for App Store / Google Play subscribers. Anything else is not recognised; under 6 characters shows a format error."],
+        ["02", "Errors explain what went wrong and what to do next; success tells the customer what was unlocked and where to find it."]
+      ])}`
+    });
+  }
+
+  /* =======================================================================
+     MY SUBSCRIPTIONS
+     ======================================================================= */
+  function subscriptions() {
+    if (!S.subscribed) return subsSell();
+    const plan = PLANS[S.plan], prov = PROVIDERS[S.provider], web = S.provider === "web";
+    const status = subStatus(), isPlus = S.plan !== "app40k";
+    const tag = { active: '<span class="tag tag--success">Active</span>', cancelled: '<span class="tag tag--error">Cancelled</span>', lapsed: '<span class="tag">Expired</span>' }[status];
+    // [icon, label, href, action, external]
+    let actions = [];
+    if (status !== "lapsed") {
+      if (web) {
+        actions = [
+          ["card", "Update payment information", "#/account/subscriptions/payment"],
+          ...(S.plan !== "annual" && status === "active" ? [["arrowRight", S.plan === "app40k" ? "Upgrade to Warhammer+" : "Switch to annual", "#/account/subscriptions/upgrade"]] : []),
+          ["history", "Payment history", "#/account/subscriptions/history"],
+          ["ticket", "Redeem a gift voucher or promo code", null, "open-voucher"],
+          ...(status === "active" ? [["close", "Cancel my subscription", "#/account/subscriptions/cancel"]] : [])
+        ];
+      } else {
+        actions = [["phoneApp", `Find out more about ${prov.device} subscriptions`, prov.help, null, true]];
+      }
+      if (isPlus) actions.push(["gift", "Claim your subscriber-only rewards", null, "open-gift"]);
+    }
+    const actionHtml = ([i, l, h, a, x]) => x ? `<a class="menu-item" href="${h}" target="_blank" rel="noopener">${ico(i)}<span>${l}</span><span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens in a new tab)</span></a>`
+      : h ? `<a class="menu-item" href="${h}">${ico(i)}<span>${l}</span></a>` : `<button class="menu-item" data-action="${a}">${ico(i)}<span>${l}</span></button>`;
+    const statusRow = status === "lapsed" ? `<dt>Ended</dt><dd>20 November 2026</dd>`
+      : status === "cancelled" ? `<dt>Access ends</dt><dd>${nextBilling()}</dd>`
+      : web ? `<dt>Next payment</dt><dd>${nextBilling()} · renews automatically</dd>` : `<dt>Renewal</dt><dd>Managed by ${prov.name}</dd>`;
+
+    let banner = "";
+    if (status === "lapsed") banner = alertBox("info", "Your subscription is no longer active", `<span>Resubscribe to get Warhammer+ back, including Warhammer TV, the Vault and your subscriber rewards.</span><div class="row" style="margin-top:12px">${ext(URLS.plus, "Resubscribe now", "bw-btn bw-btn--primary bw-btn--sm")}</div>`);
+    else if (status === "cancelled" && web) banner = alertBox("info", "Your subscription has been cancelled", `<span>You'll keep access until ${nextBilling()}. You can resubscribe at any time before then without losing your rewards progress.</span>`);
+    else if (!web) banner = alertBox("info", `Billed through ${prov.name}`, `<span>${status === "cancelled" ? "Cancelled. " : ""}You can manage your subscription, payment details and cancellation on your ${prov.device} device. Gift vouchers and promo codes can't be applied to it here.</span>`);
+
+    let upsell = "";
+    if (status === "active" && S.plan === "monthly" && web) upsell = `
+      <section class="card card--tint row row--between" aria-label="Switch to annual">
+        <div><span class="tag tag--accent">Best value</span><h2 class="t-heading" style="margin-top:8px">Switch to annual: 12 months for the price of 9</h2><p class="muted t-small" style="margin-top:4px">£61.99 a year, and you'll be able to order your subscriber-only miniature.</p></div>
+        <a class="bw-btn bw-btn--primary" href="#/account/subscriptions/upgrade">Switch to annual</a>
+      </section>`;
+    if (status === "active" && S.plan === "app40k") upsell = `
+      <section class="card card--tint" aria-label="Upgrade to Warhammer+">
+        <div class="row row--between"><div><span class="tag tag--accent">Subscriber-only ${pin("04")}</span><h2 class="t-heading" style="margin-top:8px">Upgrade to Warhammer+ for just £6.99 per month</h2><p class="muted t-small" style="margin-top:4px">Get tons more apps and exclusive content.</p></div>
+        ${web ? `<a class="bw-btn bw-btn--primary" href="#/account/subscriptions/upgrade">Upgrade now</a>` : ext(URLS.plus, "Upgrade now", "bw-btn bw-btn--primary")}</div>
+        <ul class="checklist" style="margin-top:16px">${["Get TWO subscriber-only miniatures and the Warhammer Yearbook", "Access the full Warhammer TV lineup", "Plunder the Warhammer Vault digital archive"].map(t => `<li>${ico("check", "ico--sm")}<span>${t}</span></li>`).join("")}</ul>
+      </section>`;
+
+    return accountPage({
+      active: "subscriptions", crumbs: [["My Subscriptions"]], title: "My Subscriptions",
+      intro: "Manage your subscriptions, payments and subscriber rewards.",
+      body: `<div class="stack-lg">
+      ${banner}
+      <section class="card plan" aria-labelledby="plan-h">
+        <div class="plan__main">
+          ${ph(isPlus ? "WH+" : "40K APP", "", "plan__logo")}
+          <div style="flex:1;min-width:0">
+            <div class="row" style="margin-bottom:8px"><h2 id="plan-h" class="t-title">${plan.name}</h2>${tag} ${pin("01")}</div>
+            <dl class="kv" style="margin:16px 0 0">
+              <dt>Price</dt><dd>${plan.price} · ${plan.billed.toLowerCase()}</dd>
+              ${statusRow}
+              <dt>Billed through</dt><dd class="row" style="gap:8px">${web ? `${ico("card", "ico--sm")}Visa ending 4242` : `${ico("phoneApp", "ico--sm")}${prov.name}`}</dd>
+              ${isPlus ? `<dt>Member since</dt><dd>March 2021 · Year 6 rewards</dd>` : ""}
+            </dl>
+            ${status === "cancelled" && web ? `<div class="row" style="margin-top:24px"><button class="bw-btn bw-btn--primary" data-action="resubscribe">Resubscribe</button></div>` : ""}
+          </div>
+        </div>
+        ${actions.length ? `<nav class="plan__actions" aria-label="Manage subscription">
+          <p class="t-label faint" style="padding:0 12px 8px">Manage ${pin("02")}</p>
+          <ul class="menu-list">${actions.map(a => `<li>${actionHtml(a)}</li>`).join("")}</ul>
+        </nav>` : ""}
+      </section>
+      ${upsell}
+      ${isPlus ? rewardsSection(status) : ""}
+      ${isPlus && status !== "lapsed" ? `
+      <section aria-labelledby="inc-h">
+        <div class="sec-head"><h2 id="inc-h" class="t-heading">Included in your subscription</h2>${ext(URLS.plus, "Go to Warhammer+", "bw-btn bw-btn--ghost")}</div>
+        <div class="grid grid-4">${plusBenefits().map(([i, t, d]) => `<div class="benefit card"><span class="ico-box">${ico(i)}</span><h3 class="t-heading">${t}</h3><p>${d}</p></div>`).join("")}</div>
+      </section>` : ""}
+      ${notes([
+        ["01", "Covers every live state: plan (Warhammer+ Monthly, Annual, or Warhammer 40,000: The App), billing (web via Recurly, Apple App Store or Google Play) and status (active, cancelled, expired). Use the prototype panel to switch."],
+        ["02", "Web subscribers get the full set of actions. App store subscribers can only be pointed to their device; no payment, cancel or voucher options."],
+        ["03", "Rewards: current year plus previous years. Annual subscribers confirm their miniature in a modal (live: /gift)."],
+        ["04", "40k App subscribers are prompted to upgrade to Warhammer+."]
+      ])}</div>`
+    });
+  }
+  const REWARD_YEARS = [
+    ["Year 5", ["Aeldari Spiritseer ‘Infinity's Lament’", "Soulblight Necromancer ‘The Summons’"]],
+    ["Year 4", ["Marshal Ashfield and Squire Udo", "Inquisitor Ostromandeus"]],
+    ["Year 3", ["Kasrkin Sergeant Mortens", "Karlina Von Carstein"]],
+    ["Year 2", ["Azrakh the Annihilator"]]
+  ];
+  const YEAR6_OPTIONS = ["Year 6 miniature – option A", "Year 6 miniature – option B"];
+  function rewardsSection(status) {
+    let cta;
+    if (status !== "active") cta = `<span class="tag">No longer available</span>`;
+    else if (S.plan !== "annual") cta = `<a class="tile__cta" href="${S.provider === "web" ? "#/account/subscriptions/upgrade" : URLS.plus}">Switch to annual to claim ${ico("arrowRight", "ico--sm")}</a>`;
+    else if (S.rewardChoice) cta = `<div class="alert alert--success" style="margin-top:8px">${ico("checkCircle")}<div><strong>Selection saved</strong>${esc(S.rewardChoice)} + Warhammer Yearbook 2026</div></div><button class="bw-btn bw-btn--ghost bw-btn--sm" style="align-self:flex-start" data-action="open-gift">Change selection</button>`;
+    else cta = `<button class="bw-btn bw-btn--primary bw-btn--sm" style="align-self:flex-start;margin-top:8px" data-action="open-gift">Confirm your selection</button>`;
+    return `
+      <section aria-labelledby="rw-h" id="rewards">
+        <div class="sec-head"><div><h2 id="rw-h" class="t-heading">Subscriber rewards ${pin("03")}</h2><p>${S.plan === "annual" ? "Annual subscribers get the Warhammer Yearbook and a choice of subscriber-only miniature each year." : "Annual subscribers can order one subscriber-only miniature and the Yearbook each year."}</p></div></div>
+        <div class="grid grid-3">
+          <div class="tile">${ph("Image 16:9 · Year 6 rewards")}<div class="tile__body"><span class="tag tag--accent" style="align-self:flex-start">Year 6 · Free</span><h3 class="t-heading">Year 6 Subscriber Rewards</h3><p>Warhammer Yearbook 2026 plus your choice of subscriber-only miniature.</p>${cta}</div></div>
+        </div>
+        <details class="card" style="margin-top:16px"><summary class="t-heading" style="cursor:pointer">Previous years' rewards</summary>
+          <table class="table" style="margin-top:12px"><thead><tr><th scope="col">Year</th><th scope="col">Rewards</th><th scope="col" class="num">Status</th></tr></thead>
+          <tbody>${REWARD_YEARS.map(([y, items]) => `<tr><td><strong>${y}</strong></td><td>${items.map(esc).join("<br>")}</td><td class="num"><span class="tag">No longer available</span></td></tr>`).join("")}</tbody></table>
+        </details>
+      </section>`;
+  }
+  function giftModal() {
+    if (S.plan !== "annual" || subStatus() !== "active") {
+      openModal(`
+        <div class="modal__head"><h2 class="t-title" id="m-title">Claim your subscriber rewards</h2><button class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+        <div class="modal__body"><p>Subscriber-only miniatures and the Warhammer Yearbook are part of the annual Warhammer+ subscription. Switch to annual and, once you reach your eligibility date, you can choose your miniature here.</p></div>
+        <div class="modal__foot"><button class="bw-btn bw-btn--outline" data-action="close-modal">Not right now</button>${S.provider === "web" ? `<a class="bw-btn bw-btn--primary" href="#/account/subscriptions/upgrade">Switch to annual</a>` : ext(URLS.plus, "Find out more", "bw-btn bw-btn--primary")}</div>`, "sm");
+      return;
+    }
+    openModal(`
+      <form data-form="gift" novalidate>
+        <div class="modal__head"><div><p class="t-label faint">Warhammer+ subscriber-only</p><h2 class="t-title" id="m-title" style="margin-top:4px">Claim your Year 6 rewards</h2></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+        <div class="modal__body stack">
+          <p class="muted">Your rewards include the Warhammer Yearbook 2026 and one subscriber-only miniature. Choose your miniature – the other can be bought on Warhammer.com.</p>
+          <div class="reward-pick" role="radiogroup" aria-label="Subscriber-only miniature">
+            ${YEAR6_OPTIONS.map((t, i) => `<label class="reward">${ph("Image 1:1")}<div class="r-foot"><input type="radio" name="gift" value="${esc(t)}" ${(S.rewardChoice ? S.rewardChoice === t : i === 0) ? "checked" : ""}><span>${esc(t)}</span></div></label>`).join("")}
+          </div>
+          <div class="bw-note note-inline"><b>R1</b><span>Year 6 miniature names TBC. Live journey: /gift, reached from the site-wide "Claim your subscriber rewards" prompt.</span></div>
+        </div>
+        <div class="modal__foot"><button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit" id="gift-btn">Confirm your selection</button></div>
+      </form>`, "lg");
+  }
+  function rewardPrompt() {
+    if (!S.signedIn || !hasPlus() || subStatus() !== "active" || S.rewardChoice || S.rewardPromptOff) return "";
+    return `<aside class="reward-prompt" aria-label="Subscriber rewards">
+      ${ph("Image")}
+      <div><strong class="t-heading" style="display:block">Claim your subscriber rewards</strong>
+        <div class="row" style="margin-top:8px;gap:4px"><button class="bw-btn bw-btn--primary bw-btn--sm" data-action="open-gift">Confirm your selection</button><button class="bw-btn bw-btn--ghost bw-btn--sm" data-action="reward-later">Not right now</button></div></div>
+      <button class="icon-btn x" data-action="reward-later" aria-label="Dismiss">${ico("close", "ico--sm")}</button>
+    </aside>`;
+  }
+  const plusBenefits = () => [
+    ["tv", "Warhammer TV", "Animated series, painting tutorials and battle reports."],
+    ["archive", "Warhammer Vault", "Rulebooks, supplements and White Dwarf back issues."],
+    ["phoneApp", "The Apps", "Full rules and army builders for 40,000 and Age of Sigmar."],
+    ["gift", "Subscriber rewards", "Exclusive miniatures and the Yearbook for annual subscribers."]
+  ];
+  function subsSell() {
+    return accountPage({
+      active: "subscriptions", crumbs: [["My Subscriptions"]], title: "My Subscriptions",
+      intro: "You don't have a Warhammer+ subscription yet.",
+      body: `<div class="stack-lg">
+      <section class="card tile--feature tile" style="padding:0">
+        <div class="tile__body"><span class="tag">Warhammer+ ${pin("01")}</span><h2 class="t-title">More Warhammer. More often.</h2>
+          <p>Watch exclusive animated series and hobby shows, read decades of rules and magazines, build armies with the full rules in the apps, and get subscriber-only miniatures.</p>
+          <div class="row" style="margin-top:8px">${ext(URLS.plus, "Subscribe at Warhammer+", "bw-btn bw-btn--primary")}<a class="bw-btn bw-btn--ghost" href="#/account/redeem">I have a gift voucher</a></div></div>
+        ${ph("Image · Warhammer+ hero")}
+      </section>
+      <section aria-labelledby="b-h"><h2 id="b-h" class="t-heading" style="margin-bottom:16px">What you get ${pin("02")}</h2>
+        <div class="grid grid-4">${plusBenefits().map(([i, t, d]) => `<div class="benefit card"><span class="ico-box">${ico(i)}</span><h3 class="t-heading">${t}</h3><p>${d}</p></div>`).join("")}</div></section>
+      <section aria-labelledby="pr-h"><h2 id="pr-h" class="t-heading" style="margin-bottom:16px">Choose how you pay</h2>
+        <div class="grid grid-2">
+          <div class="card"><p class="t-label faint">Monthly</p><p class="t-display" style="margin:8px 0">£6.99</p><p class="muted">per month. Cancel any time.</p></div>
+          <div class="card card--tint"><div class="row row--between"><p class="t-label faint">Annual</p><span class="tag tag--accent">Best value</span></div><p class="t-display" style="margin:8px 0">£61.99</p><p class="muted">per year: 12 months for the price of 9, plus subscriber-only miniatures.</p></div>
+        </div>
+        <div class="row" style="margin-top:24px">${ext(URLS.plus, "Subscribe at Warhammer+", "bw-btn bw-btn--primary")}<span class="t-small muted">You'll be taken to warhammerplus.com to choose a plan.</span></div>
+      </section>
+      ${notes([["01", "Not subscribed. Sells the benefits; the subscribe CTA hands off to warhammerplus.com (new tab)."], ["02", "Benefit copy and pricing are placeholders. Pricing may need to be localised per region."]])}</div>`
+    });
+  }
+  function subsPayment() {
+    if (!S.subscribed) return subsSell();
+    if (S.provider !== "web" || S.lapsed) return subscriptions();
+    return accountPage({
+      active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Payment details"]], title: "Payment details",
+      intro: "The card or PayPal account we'll use for your Warhammer+ payments.",
+      body: `<div class="stack-lg" style="max-width:760px">
+        ${ui.paymentDone ? alertBox("success", "Payment details updated", "<span>We'll use your new payment method from your next payment on " + nextBilling() + ".</span>", true) : ""}
+        <section class="card"><div class="card__head"><div><h2 class="t-heading">Current payment method ${pin("01")}</h2></div></div>
+          <div class="row">${ph("VISA", "width:56px;height:36px;padding:0;align-items:center;justify-content:center")}<div><strong>Visa ending 4242</strong><p class="t-small muted">Expires 08/2028</p></div></div></section>
+        <section class="card"><div class="card__head"><div><h2 class="t-heading">Replace with a new card</h2><p>Your card details are handled securely by our payment provider.</p></div></div>
+          <form data-form="payment" class="stack" novalidate>
+            <div class="provider">${ico("lock", "ico--sm")}<span>Payment provider card fields (number · expiry · CVV)</span></div>
+            <label class="check"><input type="checkbox" checked> Use my default address for billing</label>
+            <div class="row"><button class="bw-btn bw-btn--primary" type="submit">Save new card</button></div>
+          </form>
+          <div class="or">or</div>
+          <button class="bw-btn paypal" data-action="paypal">Pay with PayPal</button>
+        </section>
+        <a class="bw-btn bw-btn--outline" style="align-self:flex-start" href="#/account/subscriptions">${ico("chevLeft", "ico--sm")}Back to My Subscriptions</a>
+        ${notes([["01", "Today this screen can error (“Nurglings in the system”). Error state still needs designing. Card fields are hosted by the payment provider."]])}
+      </div>`
+    });
+  }
+  function subsHistory() {
+    if (!S.subscribed) return subsSell();
+    if (S.provider !== "web" || S.lapsed) return subscriptions();
+    return accountPage({
+      active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Payment history"]], title: "Payment history",
+      intro: "Your Warhammer+ payments over the last 12 months.",
+      body: `<section class="card" style="padding:8px 16px">
+        <table class="table"><caption class="sr-only">Warhammer+ payments</caption>
+          <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Status</th><th scope="col" class="num">Total</th></tr></thead>
+          <tbody>${S.payments.map(p => `<tr><td>${fmtDate(p.date)}</td><td>${esc(p.desc)}</td><td>${p.status === "Paid" ? '<span class="tag tag--success">Paid</span>' : `<span class="tag">${esc(p.status)}</span>`}</td><td class="num"><strong>${money(p.amount)}</strong></td></tr>`).join("")}</tbody>
+        </table></section>
+        <div class="row" style="margin-top:24px"><a class="bw-btn bw-btn--outline" href="#/account/subscriptions">${ico("chevLeft", "ico--sm")}Back to My Subscriptions</a></div>
+        ${notes([["01", "Open question: do we offer invoice / receipt downloads here?"]])}`
+    });
+  }
+  function subsCancel() {
+    if (!S.subscribed) return subsSell();
+    if (S.provider !== "web" || S.lapsed) return subscriptions();
+    if (ui.cancelDone) {
+      return accountPage({
+        active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Cancel subscription"]], title: "Subscription cancelled",
+        body: `<div class="card success-hero" role="status"><span class="tick">${ico("check", "ico--lg")}</span><h2 class="t-title">We're sorry to see you go</h2>
+          <p>Your Warhammer+ subscription has been cancelled. You'll keep full access until ${nextBilling()} and won't be charged again. We've emailed a confirmation to ${esc(maskEmail(S.user.email))}.</p>
+          <div class="row"><a class="bw-btn bw-btn--primary" href="#/account/subscriptions">Back to My Subscriptions</a><a class="bw-btn bw-btn--ghost" href="#/">Go to My Account</a></div></div>`
+      });
+    }
+    return accountPage({
+      active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Cancel subscription"]], title: "Cancel your subscription?",
+      intro: "Before you go, here's what you'll lose when your current period ends.",
+      body: `<div class="card" style="max-width:760px">
+        <ul class="lose-list">
+          ${[["gift", "Your Year 6 subscriber rewards, including your subscriber-only miniature"], ["tv", "Warhammer TV, animated series and hobby shows"], ["archive", "The Warhammer Vault digital archive"], ["phoneApp", "Full rules in Warhammer 40,000: The App and Age of Sigmar: The App"]].map(([i, t]) => `<li>${ico(i)}<span>${t}</span></li>`).join("")}
+        </ul>
+        <div class="alert alert--info" style="margin-top:24px">${ico("info")}<div>If you cancel, you'll keep access until <strong style="display:inline">${nextBilling()}</strong> and won't be charged again.</div></div>
+        <div class="card__foot" style="justify-content:space-between">
+          <button class="bw-btn bw-btn--danger" data-action="confirm-cancel">Cancel my subscription</button>
+          <a class="bw-btn bw-btn--primary" href="#/account/subscriptions">Keep my subscription</a>
+        </div>
+        ${notes([["01", "Retention step mirrors the current flow. 'Keep' is the primary action; cancel is clearly labelled, not hidden."]])}
+      </div>`
+    });
+  }
+  function subsUpgrade() {
+    if (!S.subscribed) return subsSell();
+    if (S.provider !== "web" || S.lapsed) return subscriptions();
+    if (ui.upgradeDone || S.plan === "annual") {
+      return accountPage({
+        active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Switch to annual"]], title: "You're on Warhammer+ Annual",
+        body: `<div class="card success-hero" role="status"><span class="tick">${ico("check", "ico--lg")}</span><h2 class="t-title">Welcome to Warhammer+ Annual</h2>
+          <p>Your subscription has been upgraded. We've taken a payment of £61.99 and your subscription will renew on 18 December 2027. A receipt is on its way to ${esc(maskEmail(S.user.email))}.</p>
+          <div class="row"><a class="bw-btn bw-btn--primary" href="#/account/subscriptions">View my subscription</a></div></div>`
+      });
+    }
+    const a = S.addresses.find(x => x.def) || S.addresses[0];
+    return accountPage({
+      active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Switch to annual"]], title: "Switch to Warhammer+ Annual",
+      intro: "12 months for the price of 9, plus your choice of subscriber-only miniature.",
+      body: `<form data-form="upgrade" class="stack-lg" style="max-width:820px" novalidate>
+        <section class="card"><div class="compare">
+          <div class="row">${ph(S.plan === "app40k" ? "APP" : "WH+")}<div><p class="t-label faint">Current</p><strong>${PLANS[S.plan].name}</strong><p class="t-small muted">${PLANS[S.plan].price}</p></div></div>
+          ${ico("arrowRight")}
+          <div class="row">${ph("WH+")}<div><p class="t-label faint">New</p><strong>Warhammer+ Annual</strong><p class="t-small muted">£61.99 a year</p></div></div>
+        </div></section>
+
+        <section class="card step"><span class="step__n">1</span><div class="step__body">
+          <h2 class="t-heading">Choose your subscriber-only miniature ${pin("01")}</h2><p class="muted t-small" style="margin:4px 0 16px">You can order this once you reach your eligibility date. The other can be bought on Warhammer.com.</p>
+          <div class="reward-pick" role="radiogroup" aria-label="Subscriber miniature">
+            ${YEAR6_OPTIONS.map((t, i) => `<label class="reward">${ph("Image 1:1")}<div class="r-foot"><input type="radio" name="reward" value="${i}" ${i === 0 ? "checked" : ""}><span>${t}</span></div></label>`).join("")}
+          </div></div></section>
+
+        <section class="card step"><span class="step__n">2</span><div class="step__body">
+          <h2 class="t-heading">Billing address</h2>
+          <div class="row row--between" style="margin-top:12px;align-items:flex-start"><address style="font-style:normal;color:var(--ink-muted);font-size:14px;line-height:21px">${a ? [a.name, a.line1, a.line2, a.city, a.postcode, a.country].filter(Boolean).map(esc).join("<br>") : "No saved address"}</address>
+          <a class="bw-btn bw-btn--ghost bw-btn--sm" href="#/account/details">Change</a></div></div></section>
+
+        <section class="card step"><span class="step__n">3</span><div class="step__body">
+          <h2 class="t-heading">Payment</h2>
+          <div class="stack" style="margin-top:12px">
+            <label class="check"><input type="radio" name="pay" checked> <span>${ico("card", "ico--sm")} Visa ending 4242</span></label>
+            <label class="check"><input type="radio" name="pay"> <span>Use a different card or PayPal</span></label>
+            <details><summary class="link" style="font-size:14px">Have a gift voucher or promo code?</summary>
+              <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input class="bw-input" id="up-code" placeholder="Enter code" style="max-width:260px"><button type="button" class="bw-btn bw-btn--outline" data-action="apply-upgrade-code">Apply</button></div>
+              <small id="up-code-msg" class="t-small"></small></details>
+          </div></div></section>
+
+        <section class="card step"><span class="step__n">4</span><div class="step__body">
+          <h2 class="t-heading">Summary</h2>
+          <dl class="kv" style="margin:12px 0 16px"><dt>Due today</dt><dd><strong>£61.99</strong></dd><dt>Renews on</dt><dd>18 December 2027, automatically</dd></dl>
+          <label class="check"><input type="checkbox" id="up-terms"> <span>I have read and agree to the ${ext(URLS.terms, "terms and conditions")}</span></label>
+          <small class="bw-field__error" id="up-terms-err" hidden style="margin-top:6px">${ico("alert", "ico--sm")}Please agree to the terms and conditions to continue.</small>
+          <div class="row" style="margin-top:24px"><button class="bw-btn bw-btn--primary" type="submit">Subscribe and pay £61.99</button><a class="bw-btn bw-btn--outline" href="#/account/subscriptions">Cancel</a></div>
+        </div></section>
+        ${notes([["01", "Same content as today's upgrade page, ordered as numbered steps and using saved address and payment by default so the form is much shorter."]])}
+      </form>`
+    });
+  }
+
+  function notFound() {
+    return accountPage({ active: "", crumbs: [["Page not found"]], title: "Page not found", body: `<p>That page doesn't exist. <a href="#/">Go to My Account</a></p>` });
+  }
+
+  /* ---------------- Modals ---------------- */
+  let lastFocus = null;
+  function openModal(html, size = "") {
+    closeModal(true);
+    lastFocus = document.activeElement;
+    const root = document.createElement("div");
+    root.className = "modal"; root.id = "modal";
+    root.innerHTML = `<div class="modal__dlg ${size ? "modal__dlg--" + size : ""}" role="dialog" aria-modal="true" aria-labelledby="m-title">${html}</div>`;
+    document.body.appendChild(root);
+    document.body.style.overflow = "hidden";
+    const f = root.querySelector("input:not([type=hidden]),select,button:not(.icon-btn),textarea") || root.querySelector("button");
+    f && f.focus();
+  }
+  function closeModal(silent) {
+    const m = $("#modal"); if (!m) return;
+    m.remove(); document.body.style.overflow = "";
+    if (!silent && lastFocus && document.body.contains(lastFocus)) lastFocus.focus();
+  }
+  function langModal() {
+    openModal(`
+      <div class="modal__head"><div><h2 class="t-title" id="m-title">Please select your country</h2><p class="muted t-small" style="margin-top:4px">This sets your language, currency and the stores we show you.</p></div><button class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+      <div class="modal__body"><ul class="locales locales--list">${localeItems()}</ul></div>`, "lg");
+  }
+  function cookieModal() {
+    const c = S.cookies;
+    const row = (k, t, d, always) => `<details class="consent__row"><summary>${ico("chevRight", "ico--sm chev")}<span>${t}</span>
+      <span class="sw">${always ? '<span class="tag tag--accent">Always active</span>' : `<label class="switch" onclick="event.stopPropagation()"><input type="checkbox" data-cookie="${k}" ${c[k] ? "checked" : ""} aria-label="${t}"><span></span></label>`}</span></summary><p>${d}</p></details>`;
+    openModal(`
+      <div class="modal__head"><div><p class="t-label faint">Cookie preferences</p><h2 class="t-title" id="m-title" style="margin-top:4px">Your privacy</h2></div><button class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+      <div class="modal__body stack">
+        <p class="muted t-small">Cookies are small files that websites store on your browser. They remember your device and preferences so the site works the way you expect. Choose which types you allow below. Blocking some cookies may change how the site works for you. ${ext(URLS.cookie, "Read our Cookie Notice")}</p>
+        <h3 class="t-heading">Manage consent preferences</h3>
+        <div class="consent">
+          ${row("nec", "Strictly necessary cookies", "Needed for the site to work, for example keeping you signed in. They can't be switched off.", true)}
+          ${row("perf", "Performance cookies", "Help us understand how the site is used so we can improve it. The information is aggregated and anonymous.")}
+          ${row("func", "Functional cookies", "Remember your choices, such as your region and language, to give you a more personal experience.")}
+          ${row("target", "Targeting cookies", "Set by our advertising partners to show you relevant Warhammer adverts on other sites.")}
+        </div>
+      </div>
+      <div class="modal__foot"><button class="bw-btn bw-btn--outline" data-action="cookies-reject">Reject all</button><button class="bw-btn bw-btn--primary" data-action="cookies-save">Save settings</button></div>`);
+  }
+  function deleteModal() {
+    openModal(`
+      <form data-form="delete" novalidate>
+        <div class="modal__head"><div><h2 class="t-title" id="m-title">Delete your account?</h2></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+        <div class="modal__body stack">
+          <p>This will permanently delete the Warhammer account for <strong>${esc(S.user.email)}</strong>. This can't be undone.</p>
+          <ul class="lose-list">
+            <li>${ico("book")}<span>You'll lose access to the ${S.owned.length} digital books in your library.</span></li>
+            ${S.subscribed && subStatus() === "active" ? `<li>${ico("star")}<span>Your Warhammer+ subscription will be cancelled and any remaining time lost.</span></li>` : ""}
+            <li>${ico("phoneApp")}<span>You'll be signed out of all Warhammer apps and sites.</span></li>
+            <li>${ico("box")}<span>Order records we must keep by law will be retained as set out in our Privacy Policy.</span></li>
+          </ul>
+          <label class="check"><input type="checkbox" id="del-ok"> I understand that deleting my account is permanent.</label>
+          <small class="bw-field__error" id="del-err" hidden>${ico("alert", "ico--sm")}Please confirm you understand before deleting your account.</small>
+        </div>
+        <div class="modal__foot"><button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Keep my account</button><button class="bw-btn bw-btn--danger-fill" type="submit">Delete account</button></div>
+      </form>`, "sm");
+  }
+  function voucherModal() {
+    openModal(`
+      <form data-form="voucher" novalidate>
+        <div class="modal__head"><div><h2 class="t-title" id="m-title">Redeem a gift voucher or promo code</h2><p class="muted t-small" style="margin-top:4px">We'll apply it to your Warhammer+ subscription.</p></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+        <div class="modal__body"><div id="v-msg"></div>
+          <div class="bw-field"><label for="v-code">Your code</label><div class="redeem-box"><input class="bw-input" id="v-code" autocomplete="off" placeholder="XXXX-XXXX"><button class="bw-btn bw-btn--primary" type="submit">Apply code</button></div>
+          <small class="bw-field__error" id="v-err" hidden></small><small>Try WHPLUSGIFT, PROMO10, MAXED10 or ERROR500.</small></div></div>
+      </form>`);
+  }
+  function confirmModal({ title, body, confirm, danger, onConfirm }) {
+    openModal(`
+      <div class="modal__head"><h2 class="t-title" id="m-title">${title}</h2><button class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+      <div class="modal__body"><p>${body}</p></div>
+      <div class="modal__foot"><button class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button><button class="bw-btn ${danger ? "bw-btn--danger-fill" : "bw-btn--primary"}" id="m-confirm">${confirm}</button></div>`, "sm");
+    $("#m-confirm").addEventListener("click", () => { closeModal(); onConfirm(); });
+  }
+
+  /* ---------------- Toast ---------------- */
+  function toast(msg, type = "success") {
+    let t = $("#toasts");
+    if (!t) { t = document.createElement("div"); t.id = "toasts"; t.className = "toasts"; t.setAttribute("aria-live", "polite"); document.body.appendChild(t); }
+    const el = document.createElement("div");
+    el.className = "toast" + (type === "error" ? " toast--error" : "");
+    el.innerHTML = ico(type === "error" ? "alert" : "checkCircle") + `<span>${msg}</span>`;
+    t.appendChild(el);
+    setTimeout(() => el.remove(), 4200);
+  }
+
+  /* ---------------- Prototype control panel ---------------- */
+  function protoPanel() {
+    let p = $("#proto");
+    const open = p && !$("#proto-panel").hidden;
+    if (!p) { p = document.createElement("div"); p.id = "proto"; p.className = "proto"; document.body.appendChild(p); }
+    const cur = key => key === "status" ? subStatus() : String(S[key]);
+    const seg = (key, opts) => `<span class="proto__seg">${opts.map(([v, l]) => `<button data-action="proto-set" data-key="${key}" data-v="${v}" aria-pressed="${cur(key) === String(v)}">${l}</button>`).join("")}</span>`;
+    p.innerHTML = `
+      <button class="proto__btn" data-action="proto-toggle" aria-expanded="${open}" aria-controls="proto-panel">${ico("sliders", "ico--sm")}Prototype</button>
+      <div class="proto__panel" id="proto-panel" ${open ? "" : "hidden"}>
+        <h3>State</h3>
+        <div class="proto__row"><span>Customer</span>${seg("signedIn", [[false, "Signed out"], [true, "Signed in"]])}</div>
+        <div class="proto__row"><span>Warhammer+</span>${seg("subscribed", [[true, "Subscriber"], [false, "None"]])}</div>
+        <div class="proto__row"><span>Plan</span>${seg("plan", [["monthly", "Monthly"], ["annual", "Annual"], ["app40k", "40k App"]])}</div>
+        <div class="proto__row"><span>Billing</span>${seg("provider", [["web", "Web"], ["apple", "Apple"], ["google", "Google"]])}</div>
+        <div class="proto__row"><span>Status</span>${seg("status", [["active", "Active"], ["cancelled", "Cancelled"], ["lapsed", "Expired"]])}</div>
+        <div class="proto__row"><span>Team notes</span>${seg("notes", [[true, "Show"], [false, "Hide"]])}</div>
+        <h3>Jump to</h3>
+        <div class="proto__links">
+          <a href="#/">Hub (current state)</a><a href="#/sign-in">Single sign-on</a><a href="#/account/details">My Details</a>
+          <a href="#/account/subscriptions">My Subscriptions</a><a href="#/account/subscriptions/upgrade">· Switch to annual</a><a href="#/account/subscriptions/payment">· Payment details</a>
+          <a href="#/account/subscriptions/history">· Payment history</a><a href="#/account/subscriptions/cancel">· Cancel</a>
+          <a href="#/account/library">My Library</a><a href="#/account/redeem">Redeem a Code</a>
+        </div>
+        <h3>Demo codes</h3>
+        <p><code>CODEX2026</code> <code>BATTLETOME26</code> book · <code>WHPLUSGIFT</code> WH+ · <code>PROMO10</code> promo · <code>USED1234</code> <code>EXPIRED01</code> <code>MAXED10</code> <code>USGIFT01</code> <code>ERROR500</code> errors</p>
+        <button class="proto__reset" data-action="proto-reset">Reset prototype data</button>
+      </div>`;
+  }
+
+  /* ---------------- Router ---------------- */
+  function parse() {
+    const h = location.hash.replace(/^#\/?/, "");
+    const [path, qs] = h.split("?");
+    return { path: path.replace(/\/$/, ""), q: new URLSearchParams(qs || "") };
+  }
+  function render() {
+    const { path, q } = parse();
+    if (path.startsWith("account") && !S.signedIn) { location.replace("#/sign-in?next=" + encodeURIComponent(path)); return; }
+    if (path !== lastPath) { ui.upgradeDone = false; ui.cancelDone = false; ui.paymentDone = false; if (path !== "account/redeem") ui.redeem = null; }
+    const routes = {
+      "": () => S.signedIn ? hubSignedIn() : hubSignedOut(),
+      "sign-in": () => signIn(q),
+      "account/details": details,
+      "account/subscriptions": subscriptions,
+      "account/subscriptions/payment": subsPayment,
+      "account/subscriptions/upgrade": subsUpgrade,
+      "account/subscriptions/history": subsHistory,
+      "account/subscriptions/cancel": subsCancel,
+      "account/library": library,
+      "account/redeem": redeem
+    };
+    let html;
+    if (routes[path]) html = routes[path]();
+    else if (path.startsWith("account/library/read/")) html = reader(path.split("/").pop());
+    else html = notFound();
+    closeModal(true);
+    $("#app").innerHTML = html;
+    document.body.classList.toggle("show-notes", !!S.notes);
+    const titles = { "": S.signedIn ? "My Account" : "My Warhammer", "sign-in": "Sign in", "account/details": "My Details", "account/subscriptions": "My Subscriptions", "account/library": "My Library", "account/redeem": "Redeem a Code" };
+    document.title = (titles[path] || (document.querySelector("h1") || {}).textContent || "My Warhammer") + " | My Warhammer";
+    document.documentElement.lang = S.locale.split("_")[0];
+    if (path !== lastPath) { window.scrollTo(0, 0); const m = $("#main"); if (m && lastPath !== null) m.focus({ preventScroll: true }); }
+    lastPath = path;
+    protoPanel();
+  }
+  const rerender = () => { const y = window.scrollY; lastPath = parse().path; render(); window.scrollTo(0, y); };
+
+  /* ---------------- Menus ---------------- */
+  function closeMenus(except) {
+    $$("[data-action=toggle-menu]").forEach(b => { if (b.dataset.menu !== except) { b.setAttribute("aria-expanded", "false"); const d = $("#" + b.dataset.menu); d && (d.hidden = true); } });
+  }
+
+  /* ---------------- Field validation helpers ---------------- */
+  function setErr(id, msg) {
+    const input = $("#" + id), err = $("#" + id + "-err");
+    if (input) input.setAttribute("aria-invalid", msg ? "true" : "false");
+    if (input && msg) input.setAttribute("aria-describedby", id + "-err"); else if (input) input.removeAttribute("aria-describedby");
+    if (err) { err.hidden = !msg; err.innerHTML = msg ? ico("alert", "ico--sm") + msg : ""; }
+    return !msg;
+  }
+
+  /* ---------------- Actions ---------------- */
+  const actions = {
+    "toggle-menu"(el) {
+      const id = el.dataset.menu, d = $("#" + id), open = el.getAttribute("aria-expanded") === "true";
+      closeMenus(id); el.setAttribute("aria-expanded", String(!open)); d.hidden = open;
+      if (!open) { const f = d.querySelector('[aria-current="true"]') || d.querySelector("a,button"); f && f.focus(); if (f && d.querySelector(".locales")) f.scrollIntoView({ block: "center" }); }
+    },
+    "open-drawer"() { $("#drawer").hidden = false; $("#drawer .icon-btn").focus(); },
+    "close-drawer"() { $("#drawer").hidden = true; },
+    "toggle-lhn"(el) { const l = $("#lhn"); const o = l.classList.toggle("lhn--open"); el.setAttribute("aria-expanded", String(o)); },
+    "open-lang"() { $("#drawer") && ($("#drawer").hidden = true); closeMenus(); langModal(); },
+    "set-locale"(el) { S.locale = el.dataset.code; save(); closeModal(); rerender(); const l = locale(); toast(`Region set to ${esc(l.region)} – ${esc(l.lang)}`); },
+    "open-cookies"() { cookieModal(); },
+    "cookies-reject"() { S.cookies = { perf: false, func: false, target: false }; save(); closeModal(); toast("Only strictly necessary cookies will be used"); },
+    "cookies-save"() { $$("[data-cookie]").forEach(i => S.cookies[i.dataset.cookie] = i.checked); save(); closeModal(); toast("Your cookie preferences have been saved"); },
+    "close-modal"() { closeModal(); },
+    "dismiss"(el) { el.closest(".alert").remove(); },
+    "tbc"(el, e) { e.preventDefault(); toast("Destination to be defined", "error"); },
+    "sign-out"() {
+      S.signedIn = false; save(); closeMenus();
+      flash = { type: "success", title: "You've signed out", msg: "<span>See you soon. Sign in again any time to pick up where you left off.</span>" };
+      location.hash === "#/" ? rerender() : (location.hash = "#/");
+    },
+    "toggle-pw"(el) { const i = $("#sso-pw"); const show = i.type === "password"; i.type = show ? "text" : "password"; el.textContent = show ? "Hide" : "Show"; },
+    "reset-personal"(el, e) { e.preventDefault(); rerender(); },
+    "change-password"(el) {
+      el.disabled = true; el.innerHTML = '<span class="spinner"></span>Sending…';
+      setTimeout(() => {
+        $("#pw-msg").innerHTML = alertBox("success", "Check your inbox", `<span>We've sent a link to <strong style="display:inline">${esc(maskEmail(S.user.email))}</strong> to set a new password. It expires in 24 hours. Didn't get it? Check your spam folder or <button class="link" data-action="change-password-resend">send it again</button>.</span>`, true);
+        el.disabled = false; el.innerHTML = ico("mail", "ico--sm") + "Change password";
+      }, 900);
+    },
+    "change-password-resend"() { toast("We've sent the email again"); },
+    "add-address"() { addressModal(null); },
+    "edit-address"(el) { addressModal(Number(el.dataset.id)); },
+    "remove-address"(el) {
+      const a = S.addresses.find(x => x.id === Number(el.dataset.id));
+      confirmModal({ title: "Remove this address?", body: `${esc(a.line1)}, ${esc(a.city)} ${esc(a.postcode)} will be removed from your saved addresses.`, confirm: "Remove address", danger: true,
+        onConfirm() { S.addresses = S.addresses.filter(x => x !== a); if (a.def && S.addresses[0]) S.addresses[0].def = true; save(); rerender(); toast("Address removed"); } });
+    },
+    "delete-account"() { deleteModal(); },
+    "lib-sys"(el) { lib.sys = el.dataset.v; lib.limit = 24; $$("[data-action=lib-sys]").forEach(b => b.setAttribute("aria-pressed", String(b === el))); $("#lib-results").innerHTML = libraryResults(); },
+    "lib-more"() { lib.limit += 24; $("#lib-results").innerHTML = libraryResults(); },
+    "lib-clear"() { lib.q = ""; const i = $("#lib-q"); i.value = ""; i.focus(); $("[data-action=lib-clear]").hidden = true; $("#lib-results").innerHTML = libraryResults(); },
+    "lib-reset"() { Object.assign(lib, { q: "", sys: "all", ownedOnly: false, limit: 24 }); rerender(); },
+    "redeem-another"() { ui.redeem = null; rerender(); setTimeout(() => $("#rc-code") && $("#rc-code").focus()); },
+    "open-voucher"() { voucherModal(); },
+    "open-gift"() { giftModal(); },
+    "reward-later"() { S.rewardPromptOff = true; save(); const p = $(".reward-prompt"); p && p.remove(); },
+    "newsletter"(el) { S.newsletter = el.dataset.v === "1"; save(); rerender(); toast(S.newsletter ? "You're now subscribed to the Warhammer Newsletter" : "You've unsubscribed from the Warhammer Newsletter"); },
+    "confirm-cancel"() { S.cancelled = true; save(); ui.cancelDone = true; lastPath = parse().path; render(); },
+    "resubscribe"() { S.cancelled = false; S.lapsed = false; save(); rerender(); toast("Welcome back! Your Warhammer+ subscription will continue"); },
+    "paypal"() { ui.paymentDone = true; rerender(); },
+    "apply-upgrade-code"() {
+      const v = ($("#up-code").value || "").toUpperCase().replace(/[\s-]/g, ""), m = $("#up-code-msg");
+      if (v === "PROMO10") { m.style.color = "var(--success)"; m.textContent = "Code applied: 10% off your next renewal."; }
+      else { m.style.color = "var(--error)"; m.textContent = v ? "That code isn't valid for this subscription." : "Enter a code first."; }
+    },
+    "proto-toggle"(el) { const p = $("#proto-panel"); p.hidden = !p.hidden; el.setAttribute("aria-expanded", String(!p.hidden)); },
+    "proto-set"(el) {
+      const k = el.dataset.key; let v = el.dataset.v;
+      v = v === "true" ? true : v === "false" ? false : v;
+      if (k === "status") { S.cancelled = v === "cancelled"; S.lapsed = v === "lapsed"; } else S[k] = v;
+      if (k === "subscribed" && !v) { S.cancelled = false; S.lapsed = false; }
+      save();
+      if (k === "signedIn" && !v && parse().path.startsWith("account")) { location.hash = "#/"; return; }
+      rerender();
+    },
+    "proto-reset"() { localStorage.removeItem(KEY); S = defaults(); Object.assign(lib, { q: "", sys: "all", sort: "title-asc", ownedOnly: false, limit: 24 }); ui.redeem = null; location.hash = "#/"; rerender(); toast("Prototype reset"); }
+  };
+
+  /* ---------------- Forms ---------------- */
+  const forms = {
+    signin(f) {
+      const create = !!$("#sso-first");
+      const email = $("#sso-email").value.trim(), pw = $("#sso-pw").value;
+      const problems = [];
+      if (create && (!$("#sso-first").value.trim() || !$("#sso-last").value.trim())) problems.push("Enter your first and last name.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.push("Enter a valid email address, like name@example.com.");
+      if (!pw) problems.push("Enter your password.");
+      if (problems.length) { $("#sso-error").hidden = false; $("#sso-error-msg").innerHTML = problems.map(esc).join("<br>"); $("#sso-error").focus && $("#sso-error").setAttribute("tabindex", "-1"); $("#sso-error").focus(); return; }
+      const btn = $("#sso-submit"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Signing in…';
+      setTimeout(() => {
+        S.signedIn = true;
+        if (create) { S.user.first = $("#sso-first").value.trim(); S.user.last = $("#sso-last").value.trim(); S.user.email = email; S.subscribed = false; S.owned = []; }
+        save();
+        const next = parse().q.get("next");
+        flash = create ? { type: "success", title: "Welcome to Warhammer", msg: "<span>Your account has been created.</span>" } : null;
+        location.hash = next ? "#/" + next : "#/";
+      }, 900);
+    },
+    personal(f) {
+      const first = $("#pd-first").value.trim(), last = $("#pd-last").value.trim(), phone = $("#pd-phone").value.trim();
+      let ok = setErr("pd-first", first ? "" : "Enter your first name.");
+      ok = setErr("pd-last", last ? "" : "Enter your last name.") && ok;
+      const phoneOk = !phone || /^[0-9 ()+-]{7,20}$/.test(phone);
+      $("#pd-phone").setAttribute("aria-invalid", String(!phoneOk));
+      if (!phoneOk) ok = false;
+      const box = $("#pd-msg");
+      if (!ok) { box.innerHTML = `<div style="margin-bottom:16px">${alertBox("error", "Please check the highlighted fields", phoneOk ? "" : "<span>Phone numbers can only contain numbers, spaces and + ( ) -.</span>")}</div>`; f.querySelector("[aria-invalid=true]").focus(); return; }
+      Object.assign(S.user, { first, last, phone, phoneCode: $("#pd-code").value }); save();
+      rerender();
+      $("#pd-msg").innerHTML = `<div style="margin-bottom:16px">${alertBox("success", "Your details have been updated", "", true)}</div>`;
+    },
+    address(f) {
+      const req = ["ad-name", "ad-line1", "ad-city", "ad-postcode"], labels = { "ad-name": "full name", "ad-line1": "the first line of your address", "ad-city": "a town or city", "ad-postcode": "a postcode" };
+      let ok = true;
+      req.forEach(id => { ok = setErr(id, $("#" + id).value.trim() ? "" : `Enter ${labels[id]}.`) && ok; });
+      if (!ok) { f.querySelector("[aria-invalid=true]").focus(); return; }
+      const id = Number(f.dataset.id) || null;
+      const data = { name: $("#ad-name").value.trim(), line1: $("#ad-line1").value.trim(), line2: $("#ad-line2").value.trim(), city: $("#ad-city").value.trim(), county: $("#ad-county").value.trim(), postcode: $("#ad-postcode").value.trim().toUpperCase(), country: $("#ad-country").value, def: $("#ad-def").checked };
+      if (data.def) S.addresses.forEach(a => a.def = false);
+      if (id) Object.assign(S.addresses.find(a => a.id === id), data);
+      else S.addresses.push(Object.assign({ id: Date.now() }, data));
+      if (!S.addresses.some(a => a.def) && S.addresses[0]) S.addresses[0].def = true;
+      save(); closeModal(); rerender(); toast(id ? "Address updated" : "Address added");
+    },
+    delete(f) {
+      if (!$("#del-ok").checked) { $("#del-err").hidden = false; $("#del-ok").focus(); return; }
+      S.signedIn = false; save(); closeModal();
+      flash = { type: "info", title: "Your account deletion request has been received", msg: `<span>We've emailed ${esc(maskEmail(S.user.email))} to confirm. Your account will be deleted within 30 days.</span>` };
+      location.hash = "#/";
+    },
+    redeem(f) {
+      const value = $("#rc-code").value, btn = $("#rc-btn");
+      btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Checking…';
+      setTimeout(() => { const r = redeemCode(value); r.value = value; ui.redeem = r; rerender(); if (!r.ok) $("#rc-code").focus(); else toast(esc(r.title)); }, 700);
+    },
+    voucher(f) {
+      const value = $("#v-code").value, r = redeemCode(value);
+      const err = $("#v-err");
+      if (!r.ok) {
+        if (r.field) { err.hidden = false; err.innerHTML = ico("alert", "ico--sm") + esc(r.field); $("#v-msg").innerHTML = ""; }
+        else { err.hidden = true; $("#v-msg").innerHTML = `<div style="margin-bottom:16px">${alertBox("error", esc(r.title), `<span>${esc(r.msg)}</span>${ctaHtml(r.cta)}`)}</div>`; }
+        $("#v-code").setAttribute("aria-invalid", "true"); $("#v-code").focus(); return;
+      }
+      closeModal(); rerender(); toast(esc(r.title));
+    },
+    upgrade(f) {
+      if (!$("#up-terms").checked) { $("#up-terms-err").hidden = false; $("#up-terms").focus(); return; }
+      const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Processing…';
+      setTimeout(() => {
+        S.plan = "annual"; S.payments.unshift({ date: "2026-12-18", desc: "Warhammer+ Annual", amount: 61.99, status: "Paid" }); save();
+        ui.upgradeDone = true; lastPath = parse().path; render();
+      }, 1000);
+    },
+    payment() { ui.paymentDone = true; rerender(); },
+    gift(f) {
+      const choice = (f.querySelector("input[name=gift]:checked") || {}).value;
+      const btn = $("#gift-btn"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Our cogitators are processing…';
+      setTimeout(() => { S.rewardChoice = choice; save(); closeModal(); rerender(); toast("Success! Your gift selection has been saved."); }, 900);
+    }
+  };
+
+  /* ---------------- Event wiring ---------------- */
+  document.addEventListener("click", e => {
+    const a = e.target.closest("[data-action]");
+    if (a && actions[a.dataset.action]) { if (a.tagName === "A" || a.type === "reset") e.preventDefault(); actions[a.dataset.action](a, e); return; }
+    if (!e.target.closest(".dd") && !e.target.closest("[data-action=toggle-menu]")) closeMenus();
+    if (e.target.id === "modal") closeModal();
+    if (e.target.id === "drawer") $("#drawer").hidden = true;
+    if (e.target.closest("#drawer a")) $("#drawer").hidden = true;
+  });
+  document.addEventListener("submit", e => {
+    const f = e.target.closest("[data-form]");
+    if (f && forms[f.dataset.form]) { e.preventDefault(); forms[f.dataset.form](f, e); }
+  });
+  document.addEventListener("input", e => {
+    if (e.target.id === "lib-q") { lib.q = e.target.value; lib.limit = 24; $("[data-action=lib-clear]").hidden = !lib.q; $("#lib-results").innerHTML = libraryResults(); }
+    if (e.target.matches("[aria-invalid=true]") && e.target.value.trim()) setErr(e.target.id, "");
+    if (e.target.id === "up-terms" || e.target.id === "del-ok") { const er = $("#" + e.target.id.replace("-ok", "") + (e.target.id === "del-ok" ? "-err" : "-err")); er && (er.hidden = true); }
+  });
+  document.addEventListener("change", e => {
+    if (e.target.id === "lib-sort") { lib.sort = e.target.value; $("#lib-results").innerHTML = libraryResults(); }
+    if (e.target.id === "lib-owned") { lib.ownedOnly = e.target.checked; $("#lib-results").innerHTML = libraryResults(); }
+    if (e.target.id === "up-terms" && e.target.checked) $("#up-terms-err").hidden = true;
+    if (e.target.id === "del-ok" && e.target.checked) $("#del-err").hidden = true;
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      if ($("#modal")) { closeModal(); return; }
+      if ($("#drawer") && !$("#drawer").hidden) { $("#drawer").hidden = true; return; }
+      closeMenus();
+    }
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && e.target.closest && e.target.closest(".locales")) {
+      e.preventDefault();
+      const items = $$(".locale", e.target.closest(".locales")), i = items.indexOf(e.target);
+      const n = items[Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]; n && n.focus();
+    }
+    if (e.key === "Tab" && $("#modal")) {   // simple focus trap
+      const f = $$("#modal a[href],#modal button:not([disabled]),#modal input,#modal select,#modal summary").filter(x => x.offsetParent !== null);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+  window.addEventListener("hashchange", render);
+  render();
+})();
