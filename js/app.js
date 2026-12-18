@@ -410,11 +410,14 @@
     const u = S.user;
     const addr = [...S.addresses].sort((x, y) => (y.def ? 1 : 0) - (x.def ? 1 : 0)).map(a => `
       <li class="addr-row">
-        <div class="addr-row__body">
-          ${a.def ? '<p class="addr-row__label">Default address</p>' : ""}
-          <address>${[a.name, a.line1, a.line2, a.city, a.county, a.postcode, a.country].filter(Boolean).map(esc).join("<br>")}</address>
+        ${a.def ? '<p class="addr-row__label">Default address</p>' : ""}
+        <p class="addr-row__name">${esc(a.name)}</p>
+        <address><strong>${esc(a.line1)}</strong><span>${[a.line2, a.city, a.county, a.postcode, a.country].filter(Boolean).map(esc).join(", ")}</span></address>
+        <div class="addr-row__acts">
+          <button class="addr-link" data-action="edit-address" data-id="${a.id}">Edit<span class="sr-only"> address: ${esc(a.line1)}</span></button>
+          <button class="addr-link" data-action="remove-address" data-id="${a.id}">Remove<span class="sr-only"> address: ${esc(a.line1)}</span></button>
+          ${a.def ? "" : `<button class="addr-link" data-action="default-address" data-id="${a.id}">Make default address<span class="sr-only">: ${esc(a.line1)}</span></button>`}
         </div>
-        <button class="addr-row__edit" data-action="edit-address" data-id="${a.id}">Edit<span class="sr-only"> address: ${esc(a.line1)}</span></button>
       </li>`).join("");
     return accountPage({
       active: "details", crumbs: [["My Details"]], title: "My Details",
@@ -423,20 +426,20 @@
       <div class="two-col two-col--single">
         <div class="stack-lg">
           <section class="card" aria-labelledby="pd-h">
-            <div class="card__head"><div><h2 id="pd-h" class="t-heading">Personal details ${pin("01")}</h2><p>How we address you and how we can reach you about orders.</p></div></div>
+            <div class="card__head"><div><h2 id="pd-h" class="t-heading">Personal details ${pin("01")}</h2></div></div>
             <form data-form="personal" novalidate>
               <div id="pd-msg"></div>
               <div class="fields" style="margin-top:0">
                 ${field("pd-first", "First name", u.first, { ac: "given-name", req: true })}
                 ${field("pd-last", "Last name", u.last, { ac: "family-name", req: true })}
-                <div class="bw-field span-2"><label for="pd-phone">Phone number <span class="muted" style="font-weight:400">(optional)</span></label>
+                <div class="bw-field pd-phone-field"><label for="pd-phone">Phone number <span class="muted" style="font-weight:400">(optional)</span></label>
                   <div class="row" style="flex-wrap:nowrap;gap:8px">
                     <select class="bw-input pd-code" id="pd-code" aria-label="Country code">${PHONE_CODES.map(([c, f, n]) => `<option value="${c}" aria-label="${n} ${c}"${c === u.phoneCode ? " selected" : ""}>${f}&nbsp;${c}</option>`).join("")}</select>
                     <input class="bw-input" id="pd-phone" type="tel" autocomplete="tel-national" value="${esc(u.phone)}" aria-describedby="pd-phone-help">
                   </div>
                   <small id="pd-phone-help">Used only for delivery updates and account security.</small></div>
               </div>
-              <div class="card__foot"><button class="bw-btn bw-btn--outline" type="reset" data-action="reset-personal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit">Save changes</button></div>
+              <div class="card__foot card__foot--start"><button class="bw-btn bw-btn--primary" type="submit" id="pd-save" disabled>Save changes</button></div>
             </form>
           </section>
 
@@ -447,7 +450,7 @@
                 <div class="readonly-row" aria-labelledby="em-l">${ico("lock", "ico--sm")}<span>${esc(u.email)}</span></div>
                 <small>Need to change your email? Please ${ext(URLS.contact, "contact Customer Services")}.</small></div>
               <div class="divider" style="margin:8px 0"></div>
-              <div class="row row--between" style="align-items:flex-start">
+              <div class="pw-row">
                 <div><span class="bw-field__label" style="font:600 13px/18px var(--font-sans)">Password</span><p class="muted t-small" style="margin-top:4px">We'll email you a secure link to set a new password.</p></div>
                 <button class="bw-btn bw-btn--outline" data-action="change-password">${ico("mail", "ico--sm")}Change password</button>
               </div>
@@ -457,6 +460,7 @@
 
           <section class="card" aria-labelledby="ad-h">
             <div class="card__head"><div><h2 id="ad-h" class="t-heading">Saved addresses ${pin("03")}</h2><p>Used for delivery and billing at checkout.</p></div></div>
+            <div id="ad-msg"></div>
             ${S.addresses.length ? `<ul class="addr-list">${addr}</ul>` : `<p class="muted addr-empty">You haven't saved any addresses yet.</p>`}
             <div class="addr-foot"><button class="bw-btn bw-btn--primary" data-action="add-address">Add address</button></div>
           </section>
@@ -468,13 +472,13 @@
         <section class="card" aria-labelledby="nl-h">
           <h2 id="nl-h" class="t-heading">Warhammer Newsletter ${pin("05")}</h2>
           <p class="muted" style="margin:8px 0 12px">Sign up to the Warhammer Newsletter for the latest news, promotions, hobby tips and more.</p>
-          <p class="t-small muted" style="margin-bottom:16px">Check out our ${ext(URLS.privacy, "privacy notice")} for details on how we'll use your information, and how we keep your data safe from marauding Orks.</p>
           <div class="nl-actions">${ext(URLS.newsletter, `${ico("mail", "ico--sm")}Subscribe`, "bw-btn bw-btn--secondary")}</div>
           <div class="nl-prefs">
             <h3 class="nl-prefs__h">Already subscribed?</h3>
             <p class="muted t-small">Choose which emails you get, or unsubscribe.</p>
             ${ext(URLS.newsletterPrefs, "Manage preferences", "bw-btn bw-btn--secondary")}
           </div>
+          <p class="t-small muted nl-privacy">Check out our ${ext(URLS.privacy, "privacy notice")} for details on how we'll use your information, and how we keep your data safe from marauding Orks.</p>
         </section>
         </div>
         <section class="card danger-zone" aria-labelledby="del-h">
@@ -740,10 +744,9 @@
           <form data-form="redeem" novalidate>
             ${r && !r.ok && r.title ? `<div style="margin-bottom:16px">${alertBox("error", esc(r.title), `<span>${esc(r.msg)}</span>${ctaHtml(r.cta)}`)}</div>` : ""}
             <div class="bw-field"><label for="rc-code">Your code ${pin("01")}</label>
-              <div class="redeem-box"><input class="bw-input" id="rc-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" value="${esc(r ? r.value : "")}" aria-describedby="rc-help rc-err" ${r && !r.ok ? 'aria-invalid="true"' : ""}>
+              <div class="redeem-box"><input class="bw-input" id="rc-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" value="${esc(r ? r.value : "")}" aria-describedby="rc-err" ${r && !r.ok ? 'aria-invalid="true"' : ""}>
               <button class="bw-btn bw-btn--primary" type="submit" id="rc-btn">Redeem code</button></div>
-              <small class="bw-field__error" id="rc-err" ${r && r.field ? "" : "hidden"}>${r && r.field ? ico("alert", "ico--sm") + esc(r.field) : ""}</small>
-              <small id="rc-help">Letters and numbers only – we'll ignore spaces and dashes.</small></div>
+              <small class="bw-field__error" id="rc-err" ${r && r.field ? "" : "hidden"}>${r && r.field ? ico("alert", "ico--sm") + esc(r.field) : ""}</small></div>
           </form>
         </section>`}
         <section class="card" aria-labelledby="ct-h">
@@ -756,7 +759,7 @@
           <div class="alert alert--info" style="margin-top:16px">${ico("info")}<div>Codex and Battletome codes included in Army Box Sets become redeemable when the individual book is released.</div></div>
         </section>
         <section class="card" aria-labelledby="rh-h">
-          <div class="card__head"><div><h2 id="rh-h" class="t-heading">Having trouble with a code?</h2><p>If your code isn't working, or you've lost it, our Customer Services team can help.</p></div></div>
+          <div class="card__head"><div><h2 id="rh-h" class="t-heading">Having trouble with a code?</h2><p>If your code isn't working when it should be, our Customer Services team can help.</p></div></div>
           ${ext(URLS.contact, "Contact Customer Services", "bw-btn bw-btn--secondary")}
         </section>
       </div></div>
@@ -1104,6 +1107,7 @@
       </div>
       <div class="modal__foot"><button class="bw-btn bw-btn--outline" data-action="cookies-reject">Reject all</button><button class="bw-btn bw-btn--primary" data-action="cookies-save">Save settings</button></div>`);
   }
+  function addrMsg(title) { const b = $("#ad-msg"); if (b) b.innerHTML = `<div style="margin-bottom:16px">${alertBox("success", title, "", true)}</div>`; }
   function deleteModal() {
     openModal(`
       <form data-form="delete" novalidate>
@@ -1272,11 +1276,12 @@
     },
     "change-password-resend"() { toast("We've sent the email again"); },
     "add-address"() { addressModal(null); },
+    "default-address"(el) { const id = Number(el.dataset.id); S.addresses.forEach(x => x.def = x.id === id); save(); rerender(); addrMsg("Your default address has been updated"); },
     "edit-address"(el) { addressModal(Number(el.dataset.id)); },
     "remove-address"(el) {
       const a = S.addresses.find(x => x.id === Number(el.dataset.id));
       confirmModal({ title: "Remove this address?", body: `${esc(a.line1)}, ${esc(a.city)} ${esc(a.postcode)} will be removed from your saved addresses.`, confirm: "Remove address", danger: true,
-        onConfirm() { S.addresses = S.addresses.filter(x => x !== a); if (a.def && S.addresses[0]) S.addresses[0].def = true; save(); rerender(); toast("Address removed"); } });
+        onConfirm() { S.addresses = S.addresses.filter(x => x !== a); if (a.def && S.addresses[0]) S.addresses[0].def = true; save(); rerender(); addrMsg("Your address has been removed"); } });
     },
     "delete-account"() { deleteModal(); },
     "lib-sys"(el) { lib.sys = el.dataset.v; lib.limit = 24; $("#lib-results").innerHTML = libraryResults(); $(`[data-action=lib-sys][data-v=${lib.sys}]`)?.focus(); },
@@ -1363,7 +1368,7 @@
       if (id) Object.assign(S.addresses.find(a => a.id === id), data);
       else S.addresses.push(Object.assign({ id: Date.now() }, data));
       if (!S.addresses.some(a => a.def) && S.addresses[0]) S.addresses[0].def = true;
-      save(); closeModal(); rerender(); toast(id ? "Address updated" : "Address added");
+      save(); closeModal(); rerender(); addrMsg(id ? "Your address has been updated" : "Your address has been added");
     },
     delete(f) {
       if (!$("#del-ok").checked) { $("#del-err").hidden = false; $("#del-ok").focus(); return; }
@@ -1440,12 +1445,19 @@
     const f = e.target.closest("[data-form]");
     if (f && forms[f.dataset.form]) { e.preventDefault(); forms[f.dataset.form](f, e); }
   });
+  const personalDirty = () => {
+    const btn = $("#pd-save"); if (!btn) return;
+    const u = S.user;
+    btn.disabled = $("#pd-first").value.trim() === u.first && $("#pd-last").value.trim() === u.last && $("#pd-phone").value.trim() === (u.phone || "") && $("#pd-code").value === (u.phoneCode || "+44");
+  };
   document.addEventListener("input", e => {
+    if (e.target.closest("form[data-form=personal]")) personalDirty();
     if (e.target.id === "lib-q") { lib.q = e.target.value; lib.limit = 24; $("[data-action=lib-clear]").hidden = !lib.q; $("#lib-results").innerHTML = libraryResults(); }
     if (e.target.matches("[aria-invalid=true]") && e.target.value.trim()) setErr(e.target.id, "");
     if (e.target.id === "up-terms" || e.target.id === "del-ok") { const er = $("#" + e.target.id.replace("-ok", "") + (e.target.id === "del-ok" ? "-err" : "-err")); er && (er.hidden = true); }
   });
   document.addEventListener("change", e => {
+    if (e.target.closest("form[data-form=personal]")) personalDirty();
     if (e.target.name === "fs-sort" || e.target.name === "fs-sys") libSheetCount();
     if (e.target.id === "lib-sort") { lib.sort = e.target.value; $("#lib-results").innerHTML = libraryResults(); $("#lib-sort")?.focus(); }
     if (e.target.id === "up-terms" && e.target.checked) $("#up-terms-err").hidden = true;
