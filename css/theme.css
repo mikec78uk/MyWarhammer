@@ -66,22 +66,23 @@ select.bw-input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://ww
 .bw-ph{background:var(--wash);border:0;border-radius:0}
 .bw-ph span{background:transparent;font:500 12px/16px var(--font-sans);letter-spacing:.02em;text-transform:none;color:var(--ink-muted)}
 
-/* ---------- Header: white, quiet ---------- */
-.gh{background:#fff;color:var(--ink);box-shadow:0 1px 0 var(--line-soft)}
+/* ---------- Header: black bar, white type ---------- */
+.gh{background:#111;color:#fff;box-shadow:none}
 .gh__in{height:64px}
-.gh__brand{color:var(--ink);font-weight:500;letter-spacing:-.01em}
-.gh__brand img{filter:invert(1)}
-.gh__link{color:var(--ink);font:500 16px/24px var(--font-sans);border-radius:var(--radius-pill)}
-.gh__link:hover,.gh__link[aria-expanded="true"]{background:var(--wash);color:var(--ink)}
-.gh__link:focus-visible{outline-color:var(--ink)}
+.gh__brand{color:#fff;font-weight:500;letter-spacing:-.01em}
+.gh__link{color:#fff;font:500 16px/24px var(--font-sans);border-radius:var(--radius-pill)}
+.gh__link:hover,.gh__link[aria-expanded="true"]{background:rgba(255,255,255,.12);color:#fff}
+.gh__link:focus-visible,.gh__avatar:focus-visible,.gh button:focus-visible,.gh a:focus-visible{outline-color:#fff}
 .gh__lang{border:0}
-.gh__signin{background:var(--ink);color:#fff}
-.gh__signin:hover{background:#707072}
-.gh__avatar{color:var(--ink)}
-.gh__avatar[aria-expanded="true"] .avatar{box-shadow:0 0 0 2px var(--ink)}
+.gh__signin{background:#fff;color:#111}
+.gh__signin:hover{background:#e5e5e5;color:#111}
+.gh__avatar{color:#fff}
+.gh__avatar .avatar{background:#fff;color:#111}
+.gh__avatar[aria-expanded="true"] .avatar{box-shadow:0 0 0 2px #111,0 0 0 4px #fff}
 .avatar{background:var(--wash);font-weight:500}
-.gh__plus{color:var(--ink);border-color:var(--line-strong);font:500 12px/16px var(--font-sans);letter-spacing:0;text-transform:none;padding:4px 10px}
-.gh .ico{color:var(--ink)}
+.gh__plus{color:#fff;border-color:rgba(255,255,255,.4);font:500 12px/16px var(--font-sans);letter-spacing:0;text-transform:none;padding:4px 10px}
+.gh .ico{color:currentColor}
+.gh .dd .ico{color:var(--ink)}
 .dd{border:0;border-radius:var(--radius-md);box-shadow:var(--shadow-frame)}
 .dd--props{border-radius:0;box-shadow:0 12px 24px rgba(0,0,0,.06)}
 .prop-link{border:0;border-radius:var(--radius-sm)}
