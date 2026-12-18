@@ -1,27 +1,27 @@
 /* ==========================================================================
-   Bluewire tokens + component classes
+   Wireframe tokens + component classes (greyscale theme, built on Bluewire)
    Source: Bluewire design system artifact (project/tokens.json, components/bundle.css)
    ========================================================================== */
 :root{
   /* Colour – Light theme */
-  --paper:#f6f8fb;
+  --paper:#f6f6f5;
   --canvas:#ffffff;
-  --wash:#eaf0f7;
-  --wash-strong:#dbe4ef;
-  --line-soft:#c9d5e3;
-  --line-strong:#6f86a6;
-  --ink:#17243a;
-  --ink-muted:#4b5d78;
-  --ink-faint:#53658a;
-  --accent:#2f5fd0;
+  --wash:#efefee;
+  --wash-strong:#e3e3e2;
+  --line-soft:#d8d8d6;
+  --line-strong:#8c8c8a;
+  --ink:#161616;
+  --ink-muted:#4f4f4e;
+  --ink-faint:#666665;
+  --accent:#1c1c1c;
   --on-accent:#ffffff;
-  --accent-wash:#e3ebfc;
+  --accent-wash:#f0f0ef;
   --note:#a24a0b;
   --note-wash:#fbeee3;
-  --error:#a61b1b;
-  --error-wash:#fbeaea;
-  --success:#17683f;
-  --success-wash:#e6f4ec;
+  --error:#9b1c1c;
+  --error-wash:#f8eeee;
+  --success:#1f5e3d;
+  --success-wash:#eef3f0;
 
   /* Type */
   --font-display:"Inter",system-ui,-apple-system,sans-serif;
@@ -36,7 +36,7 @@
   --radius-sm:3px; --radius-md:6px; --radius-lg:12px; --radius-pill:999px;
 
   /* Shadow – the only one */
-  --shadow-frame:0 1px 2px rgba(23,36,58,.06),0 8px 24px rgba(23,36,58,.06);
+  --shadow-frame:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.05);
 }
 
 /* Type styles */
@@ -55,9 +55,9 @@
 .bw-ph span{position:relative;background:var(--wash);padding:2px var(--space-2);font:600 11px/14px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}
 .bw-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);padding:10px 18px;border-radius:var(--radius-md);font:600 14px/20px var(--font-sans);border:1px solid transparent;cursor:pointer;background:none;text-decoration:none;white-space:nowrap}
 .bw-btn--primary{background:var(--accent);color:var(--on-accent)}
-.bw-btn--primary:hover{background:#2551b8}
+.bw-btn--primary:hover{background:#3a3a3a}
 .bw-btn--secondary{background:var(--wash-strong);color:var(--ink)}
-.bw-btn--secondary:hover{background:#cfdae8}
+.bw-btn--secondary:hover{background:#d6d6d5}
 .bw-btn--outline{border-color:var(--line-strong);color:var(--ink);background:var(--canvas)}
 .bw-btn--outline:hover{background:var(--wash)}
 .bw-btn--ghost{color:var(--accent);padding-left:var(--space-2);padding-right:var(--space-2)}

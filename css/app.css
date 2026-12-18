@@ -31,7 +31,7 @@ button{font:inherit;color:inherit}
 .gh__brand{display:flex;align-items:center;gap:var(--space-3);color:#fff;text-decoration:none;font-weight:600;white-space:nowrap}
 .gh__brand img{width:36px;height:36px}
 .gh__nav{display:flex;gap:var(--space-1);flex:1}
-.gh__link{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:#dfe7f3;padding:8px 12px;border-radius:var(--radius-md);cursor:pointer;font:600 14px/20px var(--font-sans);text-decoration:none}
+.gh__link{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:#d9d9d8;padding:8px 12px;border-radius:var(--radius-md);cursor:pointer;font:600 14px/20px var(--font-sans);text-decoration:none}
 .gh__link:hover,.gh__link[aria-expanded="true"]{background:rgba(255,255,255,.1);color:#fff}
 .gh__link:focus-visible{outline-color:#fff}
 .gh__right{display:flex;align-items:center;gap:var(--space-2);margin-left:auto}
@@ -43,7 +43,7 @@ button{font:inherit;color:inherit}
 .gh__avatar{background:none;border:0;padding:2px;border-radius:var(--radius-pill);cursor:pointer;display:flex;align-items:center;gap:6px;color:#fff}
 .gh__avatar[aria-expanded="true"] .avatar{box-shadow:0 0 0 2px #fff}
 .gh__burger{display:none}
-.gh__plus{display:inline-flex;align-items:center;gap:4px;font:600 11px/14px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:#dfe7f3;border:1px solid rgba(255,255,255,.35);border-radius:var(--radius-pill);padding:3px 8px}
+.gh__plus{display:inline-flex;align-items:center;gap:4px;font:600 11px/14px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:#d9d9d8;border:1px solid rgba(255,255,255,.35);border-radius:var(--radius-pill);padding:3px 8px}
 
 /* dropdown panels */
 .dd{position:absolute;z-index:60;background:var(--canvas);color:var(--ink);border:1px solid var(--line-soft);border-radius:var(--radius-md);box-shadow:var(--shadow-frame)}
@@ -68,7 +68,7 @@ button{font:inherit;color:inherit}
 .menu-sep{height:1px;background:var(--line-soft);margin:var(--space-2) 0}
 
 /* mobile drawer */
-.drawer{position:fixed;inset:0;z-index:90;display:flex;justify-content:flex-end;background:rgba(23,36,58,.45)}
+.drawer{position:fixed;inset:0;z-index:90;display:flex;justify-content:flex-end;background:rgba(0,0,0,.45)}
 .drawer[hidden]{display:none}
 .drawer__panel{width:min(380px,100%);height:100%;background:var(--canvas);overflow:auto;display:flex;flex-direction:column}
 .drawer__head{display:flex;align-items:center;justify-content:space-between;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line-soft)}
@@ -108,7 +108,7 @@ button{font:inherit;color:inherit}
 
 /* ---------- Cards & panels ---------- */
 .card{background:var(--canvas);border:1px solid var(--line-soft);border-radius:var(--radius-md);padding:var(--space-6)}
-.card--tint{background:var(--accent-wash);border-color:#c5d4f5}
+.card--tint{background:var(--accent-wash);border-color:#dcdcdb}
 .card--wash{background:var(--wash)}
 .card__head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-4);margin-bottom:var(--space-4)}
 .card__head p{color:var(--ink-muted);margin-top:4px;font-size:14px}
@@ -130,11 +130,11 @@ button{font:inherit;color:inherit}
 .alert{display:flex;gap:var(--space-3);align-items:flex-start;padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);border:1px solid transparent;font-size:14px;line-height:20px}
 .alert .ico{margin-top:1px}
 .alert strong{display:block}
-.alert--success{background:var(--success-wash);color:var(--ink);border-color:#b9dcc8}
+.alert--success{background:var(--success-wash);color:var(--ink);border-color:#c8d9ce}
 .alert--success .ico{color:var(--success)}
-.alert--error{background:var(--error-wash);color:var(--ink);border-color:#efc3c3}
+.alert--error{background:var(--error-wash);color:var(--ink);border-color:#e6caca}
 .alert--error .ico{color:var(--error)}
-.alert--info{background:var(--accent-wash);color:var(--ink);border-color:#c5d4f5}
+.alert--info{background:var(--accent-wash);color:var(--ink);border-color:#dcdcdb}
 .alert--info .ico{color:var(--accent)}
 .alert__close{margin-left:auto;background:none;border:0;cursor:pointer;color:var(--ink-muted);padding:0}
 
@@ -179,13 +179,13 @@ a.tile:hover .tile__cta{text-decoration:underline}
 .checklist li{display:flex;gap:var(--space-2);align-items:flex-start}
 .checklist .ico{color:var(--success);margin-top:1px}
 .band{background:var(--ink);color:#fff;border-radius:var(--radius-lg);padding:var(--space-12);display:flex;align-items:center;justify-content:space-between;gap:var(--space-6);flex-wrap:wrap}
-.band p{color:#c7d3e6;margin-top:var(--space-2)}
+.band p{color:#bdbdbc;margin-top:var(--space-2)}
 .band .bw-btn--outline{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
 
 /* ---------- SSO ---------- */
 .sso{flex:1;display:flex;flex-direction:column;align-items:center;padding:var(--space-12) var(--space-4) var(--space-16);background:var(--wash)}
 .sso__card{width:100%;max-width:440px;background:var(--canvas);border:1px solid var(--line-soft);border-radius:var(--radius-lg);box-shadow:var(--shadow-frame);overflow:hidden}
-.sso__brand{background:var(--ink);padding:var(--space-6);display:flex;flex-direction:column;align-items:center;gap:var(--space-2);color:#c7d3e6}
+.sso__brand{background:var(--ink);padding:var(--space-6);display:flex;flex-direction:column;align-items:center;gap:var(--space-2);color:#bdbdbc}
 .sso__brand img{width:56px;height:56px}
 .sso__body{padding:var(--space-8)}
 .sso__body h1{text-align:center}
@@ -206,7 +206,7 @@ a.tile:hover .tile__cta{text-decoration:underline}
 .addr--add{align-items:center;justify-content:center;border-style:dashed;border-color:var(--line-strong);background:var(--paper);cursor:pointer;min-height:160px;color:var(--accent);font-weight:600}
 .addr--add:hover{background:var(--wash)}
 .readonly-row{display:flex;align-items:center;gap:var(--space-3);padding:10px var(--space-3);background:var(--wash);border:1px solid var(--line-soft);border-radius:var(--radius-sm);color:var(--ink-muted)}
-.danger-zone{border-color:#efc3c3}
+.danger-zone{border-color:#e6caca}
 .danger-zone h2{color:var(--error)}
 .help-card .bw-ph{aspect-ratio:16/9;margin-bottom:var(--space-4)}
 
@@ -234,7 +234,7 @@ a.tile:hover .tile__cta{text-decoration:underline}
 .book__cover.bw-ph{flex-direction:column;align-items:flex-start;justify-content:space-between;padding:var(--space-3)}
 .book__cover .sys{font:600 10px/14px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);background:transparent;padding:0}
 .book__cover .cv-title{font:400 17px/22px var(--font-display);color:var(--ink);background:transparent;padding:0;text-transform:none;letter-spacing:0}
-.book--owned .book__cover{background:var(--accent-wash);border-color:#b9cbf3}
+.book--owned .book__cover{background:var(--accent-wash);border-color:#cfcfce}
 .book--owned .book__cover span{background:transparent}
 .book__badge{position:absolute;top:8px;right:8px}
 .book__meta{padding-top:var(--space-3);display:flex;flex-direction:column;gap:2px}
@@ -298,7 +298,7 @@ a.tile:hover .tile__cta{text-decoration:underline}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- Modal ---------- */
-.modal{position:fixed;inset:0;z-index:115;display:flex;align-items:center;justify-content:center;padding:var(--space-4);background:rgba(23,36,58,.5)}
+.modal{position:fixed;inset:0;z-index:115;display:flex;align-items:center;justify-content:center;padding:var(--space-4);background:rgba(0,0,0,.5)}
 .modal__dlg{width:100%;max-width:560px;max-height:calc(100vh - 32px);overflow:auto;background:var(--canvas);border-radius:var(--radius-lg);box-shadow:var(--shadow-frame);display:flex;flex-direction:column}
 .modal__dlg--sm{max-width:440px}
 .modal__dlg--lg{max-width:680px}
@@ -451,3 +451,10 @@ a.tile:hover .tile__cta{text-decoration:underline}
   .reward-prompt{left:12px;right:12px;width:auto;bottom:64px;grid-template-columns:1fr}
   .reward-prompt .bw-ph{display:none}
 }
+
+/* ---------- Greyscale theme: links can't rely on colour, so inline links are underlined ---------- */
+a:not([class]){text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+a:not([class]):hover{text-decoration-thickness:2px}
+.gh{background:#111}
+.bw-btn--primary{letter-spacing:.01em}
+:is(p,dd,small,span,.alert div) > a.ext:not(.bw-btn):not(.menu-item){text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
