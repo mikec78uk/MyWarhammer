@@ -260,7 +260,7 @@
         <div>
           <p class="t-label faint">My Warhammer ${pin("01")}</p>
           <h1 class="t-display">One account for your whole Warhammer hobby</h1>
-          <p class="lead">Sign in once to manage your details, read your digital codexes and battletomes, redeem codes and manage Warhammer+ – then take the same account across every Warhammer app and site.</p>
+          <p class="lead">Sign in once to manage your details, read your digital Codexes and Battletomes, redeem codes and manage Warhammer+ – then take the same account across every Warhammer app and site.</p>
           <div class="row">
             <a class="bw-btn bw-btn--primary" href="#/sign-in">${ico("user", "ico--sm")}Sign in</a>
             <a class="bw-btn bw-btn--outline" href="#/sign-in?mode=create">Create an account</a>
@@ -274,7 +274,7 @@
     <section class="wrap hub-sec" aria-labelledby="why-h">
       <div class="sec-head"><div><h2 id="why-h" class="t-heading">What you can do with your account</h2><p>Everything sits behind a single Warhammer sign-in.</p></div></div>
       <div class="grid grid-4">
-        ${[["book", "Your digital library", "Read the codexes and battletomes you own, on any device."],
+        ${[["book", "Your digital library", "Read the Codexes and Battletomes you own, on any device."],
            ["star", "Warhammer+", "Manage your subscription, rewards and payment details."],
            ["gift", "Redeem codes", "Unlock content from books, gift vouchers and promotions."],
            ["box", "Orders", "Track and review your Warhammer.com orders."]]
@@ -351,7 +351,7 @@
       ["user", "My Details", "Name, phone, addresses and password.", "#/account/details"],
       ["star", "My Subscriptions", S.subscribed ? subLine : "Discover what Warhammer+ includes.", "#/account/subscriptions"],
       ["book", "My Library", `${ownedCount} book${ownedCount === 1 ? "" : "s"} unlocked to read.`, "#/account/library"],
-      ["gift", "Redeem a Code", "Codex, battletome, gift and promo codes.", "#/account/redeem"]
+      ["gift", "Redeem a Code", "Codex, Battletome, gift and promo codes.", "#/account/redeem"]
     ];
     const feature = sub
       ? `<a class="tile tile--feature" href="#/account/subscriptions">
@@ -523,10 +523,10 @@
   function library() {
     return accountPage({
       active: "library", crumbs: [["My Library"]], title: "My Library",
-      intro: "Read the codexes and battletomes you own, or find the ones you don't in the Warhammer store.",
+      intro: "Read the Codexes and Battletomes you own, or find the ones you don't in the Warhammer store.",
       body: `
       <section class="card card--wash lib-redeem">
-        <div class="row row--between"><div><h2 class="t-heading">Got a code in a printed codex or battletome?</h2><p class="muted t-small" style="margin-top:4px">Redeem it to unlock the digital edition in your library.</p></div><button class="bw-btn bw-btn--secondary" data-action="lib-redeem">${ico("gift", "ico--sm")}Redeem a code</button></div>
+        <div class="row row--between"><div><h2 class="t-heading">Got a code in a printed Codex or Battletome?</h2><p class="muted t-small" style="margin-top:4px">Redeem it to unlock the digital edition in your library.</p></div><button class="bw-btn bw-btn--secondary" data-action="lib-redeem">${ico("gift", "ico--sm")}Redeem a code</button></div>
       </section>
       <section class="lib-tools" aria-labelledby="lib-q-h">
         <h2 class="lib-q-h" id="lib-q-h"><label for="lib-q">Search the library</label> ${pin("01")}</h2>
@@ -628,7 +628,7 @@
   function libRedeemModal() {
     openModal(`
       <form data-form="libredeem" novalidate>
-        <div class="modal__head"><div><h2 class="t-title" id="m-title">Redeem a code</h2><p class="muted t-small" style="margin-top:4px">Enter the code printed in your codex or battletome to unlock the digital edition.</p></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+        <div class="modal__head"><div><h2 class="t-title" id="m-title">Redeem a code</h2><p class="muted t-small" style="margin-top:4px">Enter the code printed in your Codex or Battletome to unlock the digital edition.</p></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
         <div class="modal__body"><div id="lr-msg"></div>
           <div class="bw-field"><label for="lr-code">Your code ${pin("05")}</label>
             <div class="redeem-box"><input class="bw-input" id="lr-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" aria-describedby="lr-err lr-help"><button class="bw-btn bw-btn--primary" type="submit" id="lr-btn">Redeem</button></div>
@@ -677,7 +677,7 @@
     return accountPage({
       active: "library", crumbs: [["My Library", "#/account/library"], [esc(b.title)]], title: esc(b.title),
       intro: `${b.system} · ${b.edition}`,
-      body: `${ph("Existing digital codex / battletome reader opens here", "", "reader")}
+      body: `${ph("Existing digital Codex / Battletome reader opens here", "", "reader")}
         <div class="row" style="margin-top:24px"><a class="bw-btn bw-btn--outline" href="#/account/library">${ico("chevLeft", "ico--sm")}Back to My Library</a></div>
         ${notes([["01", "Owned titles hand off to the existing digital reader. Open question: same tab, new tab, or in-app viewer?"]])}`
     });
@@ -733,8 +733,8 @@
     }
     return accountPage({
       active: "redeem", crumbs: [["Redeem a Code"]], title: "Redeem a Code",
-      intro: "Redeem a code from your codex or battletome, a Warhammer+ gift voucher or a promotional code.",
-      body: `<div class="two-col"><div class="stack-lg">
+      intro: "Redeem a code from your Codex or Battletome, a Warhammer+ gift voucher or a promotional code.",
+      body: `<div class="two-col two-col--single redeem-page"><div class="stack-lg">
         ${r && r.ok ? result : `
         <section class="card">
           <form data-form="redeem" novalidate>
@@ -746,17 +746,20 @@
               <small id="rc-help">Letters and numbers only – we'll ignore spaces and dashes.</small></div>
           </form>
         </section>`}
-        <section aria-labelledby="ct-h">
-          <h2 id="ct-h" class="t-heading" style="margin-bottom:16px">What can I redeem?</h2>
+        <section class="card" aria-labelledby="ct-h">
+          <div class="card__head"><div><h2 id="ct-h" class="t-heading">What can I redeem?</h2></div></div>
           <div class="code-types">
-            <div class="code-type">${ico("book")}<strong>Codexes & battletomes</strong><p>The code inside a printed book unlocks its digital edition in My Library.</p></div>
+            <div class="code-type">${ico("book")}<strong>Codexes & Battletomes</strong><p>The code inside a printed book unlocks its digital edition in My Library.</p></div>
             <div class="code-type">${ico("ticket")}<strong>Warhammer+ gift vouchers</strong><p>Adds subscription time to your Warhammer+ account.</p></div>
             <div class="code-type">${ico("sparkle")}<strong>Promotional codes</strong><p>Special offers and promotional items from Games Workshop.</p></div>
           </div>
-          <div class="alert alert--info" style="margin-top:16px">${ico("info")}<div>Codex and battletome codes included in Army Box Sets become redeemable when the individual book is released.</div></div>
+          <div class="alert alert--info" style="margin-top:16px">${ico("info")}<div>Codex and Battletome codes included in Army Box Sets become redeemable when the individual book is released.</div></div>
         </section>
-      </div>
-      <aside class="card help-card"><h2 class="t-heading">Having trouble with a code?</h2><p class="muted" style="margin:8px 0 16px">If your code isn't working, or you've lost it, our Customer Services team can help.</p>${ext(URLS.contact, "Contact Customer Services", "bw-btn bw-btn--secondary bw-btn--block")}</aside></div>
+        <section class="card" aria-labelledby="rh-h">
+          <div class="card__head"><div><h2 id="rh-h" class="t-heading">Having trouble with a code?</h2><p>If your code isn't working, or you've lost it, our Customer Services team can help.</p></div></div>
+          ${ext(URLS.contact, "Contact Customer Services", "bw-btn bw-btn--secondary")}
+        </section>
+      </div></div>
       ${notes([
         ["01", "Demo codes: CODEX2026 / BATTLETOME26 (book), WHPLUSGIFT (Warhammer+ gift), PROMO10 (promo, needs a subscription), USGIFT01 (wrong currency), USED1234 (already used), EXPIRED01 (expired), MAXED10 (max redemptions), ERROR500 (system error). Gift and promo codes are refused for App Store / Google Play subscribers. Anything else is not recognised; under 6 characters shows a format error."],
         ["02", "Errors explain what went wrong and what to do next; success tells the customer what was unlocked and where to find it."]
@@ -1185,7 +1188,7 @@
     return { path: path.replace(/\/$/, ""), q: new URLSearchParams(qs || "") };
   }
   function render() {
-    const { path, q } = parse();
+    const { path, q } = parse(); navScrim(false);
     if (path.startsWith("account") && !S.signedIn) { location.replace("#/sign-in?next=" + encodeURIComponent(path)); return; }
     if (path !== lastPath) { ui.upgradeDone = false; ui.cancelDone = false; ui.paymentDone = false; if (path !== "account/redeem") ui.redeem = null; }
     const routes = {
@@ -1217,8 +1220,12 @@
   const rerender = () => { const y = window.scrollY; lastPath = parse().path; render(); window.scrollTo(0, y); };
 
   /* ---------------- Menus ---------------- */
+  const scrimEl = Object.assign(document.createElement("div"), { className: "nav-scrim", hidden: true });
+  document.body.append(scrimEl);
+  function navScrim(on) { scrimEl.hidden = !on; }
   function closeMenus(except) {
     $$("[data-action=toggle-menu]").forEach(b => { if (b.dataset.menu !== except) { b.setAttribute("aria-expanded", "false"); const d = $("#" + b.dataset.menu); d && (d.hidden = true); } });
+    if (!except) navScrim(false);
   }
 
   /* ---------------- Field validation helpers ---------------- */
@@ -1235,6 +1242,7 @@
     "toggle-menu"(el) {
       const id = el.dataset.menu, d = $("#" + id), open = el.getAttribute("aria-expanded") === "true";
       closeMenus(id); el.setAttribute("aria-expanded", String(!open)); d.hidden = open;
+      navScrim(!open);
       if (!open) { const f = d.querySelector('[aria-current="true"]') || d.querySelector("a,button"); f && f.focus(); if (f && d.querySelector(".locales")) f.scrollIntoView({ block: "center" }); }
     },
     "open-drawer"() { $("#drawer").hidden = false; $("#drawer .icon-btn").focus(); },
@@ -1385,7 +1393,7 @@
       btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Checking…';
       setTimeout(() => {
         if (c && c.type !== "book" && c.type !== "error")
-          return fail({ title: "This isn't a codex or battletome code", msg: "Gift vouchers and promo codes are redeemed on the Redeem a Code page.", cta: { label: "Go to Redeem a Code", href: "#/account/redeem" } });
+          return fail({ title: "This isn't a Codex or Battletome code", msg: "Gift vouchers and promo codes are redeemed on the Redeem a Code page.", cta: { label: "Go to Redeem a Code", href: "#/account/redeem" } });
         const r = redeemCode(value);
         if (!r.ok) return fail(r);
         Object.assign(lib, { tab: "owned", q: "", sys: "all", justAdded: r.book.id });

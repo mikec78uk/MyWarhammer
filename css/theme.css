@@ -562,3 +562,20 @@ th[aria-sort="ascending"] .th-sort__ico,th[aria-sort="descending"] .th-sort__ico
 .nl-prefs__h{font:500 18px/26px var(--font-sans);color:var(--ink)}
 .nl-prefs p{margin:4px 0 var(--space-4)}
 @media (max-width:640px){.nl-actions .bw-btn,.nl-prefs .bw-btn{width:100%;justify-content:center}.nl-prefs{margin-top:var(--space-6)}}
+
+/* Global nav flyouts: dim the page while a menu is open */
+.nav-scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);animation:scrim-in .2s ease-out}
+.nav-scrim[hidden]{display:none}
+@keyframes scrim-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.nav-scrim{animation:none}}
+
+/* ---------- Redeem a Code: one column, flat sections ---------- */
+.redeem-page .success-hero{text-align:left;padding-top:var(--space-2)}
+.redeem-page .success-hero .tick{background:var(--success-wash)}
+.redeem-page .success-hero p{margin-left:0}
+.redeem-page .success-hero .row{justify-content:flex-start}
+.redeem-page label[for=rc-code]{font:500 18px/26px var(--font-sans)}
+.redeem-page .redeem-box{max-width:640px}
+.redeem-page .code-type{padding:var(--space-6)}
+.redeem-page .code-type strong{font-weight:500;font-size:16px}
+.redeem-page .stack-lg > .card:last-child{border-bottom:0}
