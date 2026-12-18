@@ -21,7 +21,7 @@
   };
 
   /* ---------------- State ---------------- */
-  const KEY = "mw-proto-v3";
+  const KEY = "mw-proto-v4";
   const defaults = () => ({
     signedIn: false,
     subscribed: true,
@@ -33,7 +33,7 @@
     rewardChoice: null,
     rewardPromptOff: false,
     locale: "en_GB",
-    notes: true,
+    notes: false,
     user: { first: "Alex", last: "Morgan", email: "alex.morgan@example.com", phoneCode: "+44", phone: "07700 900123" },
     addresses: [
       { id: 1, name: "Alex Morgan", line1: "12 Citadel Way", line2: "", city: "Nottingham", county: "Nottinghamshire", postcode: "NG7 2WS", country: "United Kingdom", def: true },
@@ -119,6 +119,7 @@
     arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>', eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
     cookie: '<path d="M20.5 12.5A8.5 8.5 0 1111.5 3.5a3 3 0 003.5 3.5 3 3 0 003 3 3 3 0 002.5 2.5z"/><path d="M8 10h.01M9 15h.01M14 14h.01"/>',
+    cog: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'
   };
   const ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`;
@@ -1076,7 +1077,7 @@
     const cur = key => key === "status" ? subStatus() : String(S[key]);
     const seg = (key, opts) => `<span class="proto__seg">${opts.map(([v, l]) => `<button data-action="proto-set" data-key="${key}" data-v="${v}" aria-pressed="${cur(key) === String(v)}">${l}</button>`).join("")}</span>`;
     p.innerHTML = `
-      <button class="proto__btn" data-action="proto-toggle" aria-expanded="${open}" aria-controls="proto-panel">${ico("sliders", "ico--sm")}Prototype</button>
+      <button class="proto__btn" data-action="proto-toggle" aria-expanded="${open}" aria-controls="proto-panel" aria-label="Prototype settings" title="Prototype settings">${ico("cog")}</button>
       <div class="proto__panel" id="proto-panel" ${open ? "" : "hidden"}>
         <h3>State</h3>
         <div class="proto__row"><span>Customer</span>${seg("signedIn", [[false, "Signed out"], [true, "Signed in"]])}</div>

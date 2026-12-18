@@ -458,3 +458,9 @@ a:not([class]):hover{text-decoration-thickness:2px}
 .gh{background:#111}
 .bw-btn--primary{letter-spacing:.01em}
 :is(p,dd,small,span,.alert div) > a.ext:not(.bw-btn):not(.menu-item){text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+
+/* Prototype panel trigger: icon-only cog */
+.proto__btn{width:44px;height:44px;padding:0;justify-content:center}
+.proto__btn:hover .ico{transform:rotate(45deg)}
+.proto__btn .ico{transition:transform .2s ease}
+@media (prefers-reduced-motion:reduce){.proto__btn .ico{transition:none}}
