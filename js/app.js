@@ -541,7 +541,8 @@
         ["02", "Desktop: Sort dropdown on the Available tab; the Unlocked table sorts by its Title heading. Mobile: sort lives in the Filter & sort sheet and applies to both tabs. Live site shows no release dates: order follows the live default and the year comes from the store URL."],
         ["03", "Filter by game, under the tabs. On mobile, 'Filter & sort' opens a bottom sheet (sort + game, Clear and Apply); the button shows how many are active. Search and game filters apply to both tabs, and the tab counts update to match."],
         ["04", "Tabs split 'Unlocked' (books the customer owns, shown as a sortable table: click a column heading to sort, again to reverse) from 'Available to purchase' (link to the matching Warhammer store page in a new tab). Arrow keys move between tabs. On mobile, unlocked books show as cards."],
-        ["05", "Redeem a code opens a modal. CODEX2026 or BATTLETOME26 unlock a book: it's added to Unlocked and highlighted. Errors: empty or malformed code, unknown code, already redeemed (USED1234), expired (EXPIRED01), already owned, and gift/promo codes (sent to Redeem a Code)."]
+        ["05", "Redeem a code opens a modal. CODEX2026 or BATTLETOME26 unlock a book: it's added to Unlocked and highlighted. Errors: empty or malformed code, unknown code, already redeemed (USED1234), expired (EXPIRED01), already owned, and gift/promo codes (sent to Redeem a Code)."],
+        ["06", "Empty library (toggle 'Library: Empty' in prototype settings): no tabs. The redeem prompt stays as normal, followed by every book available to purchase. Tabs appear once a book is unlocked."]
       ])}`
     });
   }
@@ -559,7 +560,8 @@
     const n40 = BOOKS.filter(b => b.system === S40).length, naos = BOOKS.length - n40;
     const chips = [["all", "All", "All", BOOKS.length], ["40k", S40, "40,000", n40], ["aos", SAOS, "Age of Sigmar", naos]].map(([v, l, sh, c]) => `<button class="chip" data-action="lib-sys" data-v="${v}" aria-pressed="${lib.sys === v}"><span class="chip__l">${l}</span><span class="chip__s">${sh}</span> <span class="count">${c}</span></button>`).join("");
     const noneMsg = `<div class="empty">${ico("search", "ico--lg")}<h2 class="t-heading" style="margin-top:8px">No books match ${q ? `“${esc(lib.q)}”` : "these filters"}</h2><p>Try a different spelling, or clear your search and filters.</p><button class="bw-btn bw-btn--outline" data-action="lib-reset">Clear search and filters</button></div>`;
-    const isOwn = lib.tab === "owned";
+    const noneOwned = !S.owned.length;
+    const isOwn = lib.tab === "owned" && !noneOwned;
     const activeN = (lib.sys !== "all" ? 1 : 0) + (lib.sort !== "title-asc" ? 1 : 0);
     const items = isOwn ? owned : rest;
     const shown = isOwn ? items : items.slice(0, lib.limit);
@@ -572,8 +574,10 @@
       ? `<p class="muted">You don't own any books that match. ${q || lib.sys !== "all" ? "" : `<a href="#/account/redeem">Redeem a code</a> to add one.`}</p>`
       : `<p class="muted">You own every book that matches. Nice.</p>`;
     return `
-      <div class="lib-tabs" role="tablist" aria-label="Library">${tab("owned", "Unlocked", owned.length)}${tab("store", "Available to purchase", rest.length)}${pin("04")}</div>
-      <section class="lib-group" id="lib-panel" role="tabpanel" aria-labelledby="tab-${lib.tab}">
+      ${noneOwned
+        ? `<h2 class="lib-avail-h" id="lib-avail-h">Available to purchase <span class="lib-tab__n">(${rest.length})</span>${pin("04")}</h2>`
+        : `<div class="lib-tabs" role="tablist" aria-label="Library">${tab("owned", "Unlocked", owned.length)}${tab("store", "Available to purchase", rest.length)}${pin("04")}</div>`}
+      <section class="lib-group" id="lib-panel" ${noneOwned ? 'aria-labelledby="lib-avail-h"' : `role="tabpanel" aria-labelledby="tab-${lib.tab}"`}>
         <div class="lib-filters">
           <button class="lib-filter-btn" data-action="lib-sheet" aria-haspopup="dialog">${ico("sliders", "ico--sm")}Filter &amp; sort${activeN ? `<span class="lib-filter-btn__n" aria-label="${activeN} active">${activeN}</span>` : ""}</button>
           ${activeN ? `<button class="lib-clear" data-action="lib-clear-filters">Clear<span class="sr-only"> filters and sort</span></button>` : ""}
@@ -1149,7 +1153,7 @@
     let p = $("#proto");
     const open = p && !$("#proto-panel").hidden;
     if (!p) { p = document.createElement("div"); p.id = "proto"; p.className = "proto"; document.body.appendChild(p); }
-    const cur = key => key === "status" ? subStatus() : String(S[key]);
+    const cur = key => key === "status" ? subStatus() : key === "library" ? (S.owned.length ? "books" : "empty") : String(S[key]);
     const seg = (key, opts) => `<span class="proto__seg">${opts.map(([v, l]) => `<button data-action="proto-set" data-key="${key}" data-v="${v}" aria-pressed="${cur(key) === String(v)}">${l}</button>`).join("")}</span>`;
     p.innerHTML = `
       <button class="proto__btn" data-action="proto-toggle" aria-expanded="${open}" aria-controls="proto-panel" aria-label="Prototype settings" title="Prototype settings">${ico("cog")}</button>
@@ -1160,6 +1164,7 @@
         <div class="proto__row"><span>Plan</span>${seg("plan", [["monthly", "Monthly"], ["annual", "Annual"], ["app40k", "40k App"]])}</div>
         <div class="proto__row"><span>Billing</span>${seg("provider", [["web", "Web"], ["apple", "Apple"], ["google", "Google"]])}</div>
         <div class="proto__row"><span>Status</span>${seg("status", [["active", "Active"], ["cancelled", "Cancelled"], ["lapsed", "Expired"]])}</div>
+        <div class="proto__row"><span>Library</span>${seg("library", [["books", "Has books"], ["empty", "Empty"]])}</div>
         <div class="proto__row"><span>Team notes</span>${seg("notes", [[true, "Show"], [false, "Hide"]])}</div>
         <h3>Jump to</h3>
         <div class="proto__links">
@@ -1295,7 +1300,9 @@
     "proto-set"(el) {
       const k = el.dataset.key; let v = el.dataset.v;
       v = v === "true" ? true : v === "false" ? false : v;
-      if (k === "status") { S.cancelled = v === "cancelled"; S.lapsed = v === "lapsed"; } else S[k] = v;
+      if (k === "status") { S.cancelled = v === "cancelled"; S.lapsed = v === "lapsed"; }
+      else if (k === "library") { S.owned = v === "empty" ? [] : DEFAULT_OWNED.slice(); Object.assign(lib, { tab: "owned", justAdded: null, sys: "all", sort: "title-asc", q: "" }); }
+      else S[k] = v;
       if (k === "subscribed" && !v) { S.cancelled = false; S.lapsed = false; }
       save();
       if (k === "signedIn" && !v && parse().path.startsWith("account")) { location.hash = "#/"; return; }

@@ -35,7 +35,7 @@ body{font:400 16px/24px var(--font-sans);-webkit-font-smoothing:antialiased;-moz
 .t-label{font:500 14px/20px var(--font-sans);letter-spacing:0;text-transform:none;color:var(--ink-muted)}
 .page-head{margin-bottom:var(--space-12)}
 .page-head .t-title,.page-head h1{font:500 32px/38px var(--font-display);letter-spacing:-.02em}
-.page-head p{font-size:16px;line-height:24px;margin-top:var(--space-3)}
+.page-head p{font-size:16px;line-height:24px;margin-top:var(--space-3);max-width:none}
 .muted,.faint{color:var(--ink-muted)}
 
 /* ---------- Buttons: pills ---------- */
@@ -478,3 +478,19 @@ th[aria-sort="ascending"] .th-sort__ico,th[aria-sort="descending"] .th-sort__ico
 }
 .lib-filters .chips{flex:0 1 auto}
 .lib-filters .sort{margin-left:auto}
+
+/* ---------- Empty library (nothing unlocked yet): no tabs ---------- */
+.lib-blank{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-6);padding:var(--space-8);background:var(--wash);border-radius:var(--radius-lg);margin:calc(-1 * var(--space-4)) 0 56px}
+.lib-blank__art{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#fff;color:var(--ink)}
+.lib-blank__title{font:500 20px/26px var(--font-display);letter-spacing:-.01em}
+.lib-blank__text{color:var(--ink-muted);margin-top:var(--space-2)}
+.lib-blank__help{margin-top:var(--space-3)}
+.lib-avail-h{font:500 24px/30px var(--font-display);letter-spacing:-.015em;padding-bottom:14px;border-bottom:1px solid var(--line-strong);margin:0 0 var(--space-6)}
+@media (max-width:640px){
+  .lib-blank{grid-template-columns:1fr;justify-items:center;text-align:center;gap:var(--space-4);padding:var(--space-6) var(--space-4);border-radius:var(--radius-md);margin:calc(-1 * var(--space-6)) 0 40px}
+  .lib-blank__art{width:56px;height:56px}
+  .lib-blank__title{font-size:18px;line-height:24px}
+  .lib-blank__actions{justify-self:stretch}
+  .lib-blank__actions .bw-btn{width:100%;justify-content:center}
+  .lib-avail-h{font-size:18px;line-height:24px;padding-bottom:10px;margin-bottom:20px}
+}
