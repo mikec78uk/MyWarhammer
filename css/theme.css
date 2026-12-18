@@ -350,8 +350,6 @@ th[aria-sort="ascending"] .th-sort__ico,th[aria-sort="descending"] .th-sort__ico
   .store-card__meta{font-size:11px;letter-spacing:.04em}
   .store-card__btn{margin-top:6px;height:32px;padding:0 14px;font-size:13px}
 }
-.lib-group__head--tools{justify-content:flex-end;margin-top:calc(-1 * var(--space-4))}
-@media (max-width:640px){.lib-group__head--tools{margin-top:0}}
 /* Tabs scroll sideways on small screens */
 .lib-tab{flex:0 0 auto}
 @media (max-width:640px){
@@ -361,20 +359,36 @@ th[aria-sort="ascending"] .th-sort__ico,th[aria-sort="descending"] .th-sort__ico
 }
 .acct > main{min-width:0}
 
-/* ---------- Library toolbar: compact on mobile ---------- */
+/* ---------- Library: search heading, then tabs, then filters + sort ---------- */
+.lib-tools{display:block;margin-bottom:var(--space-10, 40px)}
+.lib-q-h{font:500 24px/30px var(--font-display);letter-spacing:-.015em;margin:0 0 var(--space-4)}
+.lib-q-h label{font:inherit;cursor:pointer}
+.lib-tabs{margin-top:0}
+.lib-filters{display:flex;align-items:center;gap:var(--space-4);margin-bottom:var(--space-8);flex-wrap:wrap}
+.lib-filters .chips{flex:1 1 auto;align-items:center}
+.lib-filters .sort{margin-left:auto}
+.lib-filter-btn{display:none}
 .chip__s{display:none}
 @media (max-width:640px){
-  .lib-q-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .lib-tools{margin-bottom:var(--space-3)}
-  .lib-tools .bw-field{gap:0}
+  .lib-tools{margin-bottom:var(--space-6)}
+  .lib-q-h{font-size:20px;line-height:26px;margin-bottom:var(--space-3)}
   .search .bw-input{height:44px;font-size:16px}
-  .lib-bar{margin-bottom:var(--space-2)}
-  .lib-bar .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;gap:6px}
-  .lib-bar .chips::-webkit-scrollbar{display:none}
-  .chip{flex:0 0 auto;padding:6px 12px;font-size:13px;line-height:18px}
+  .lib-tabs{margin-bottom:var(--space-4)}
+  .lib-filters{gap:var(--space-3);margin-bottom:var(--space-6)}
+  .lib-filter-btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:1px solid var(--line-strong);border-radius:var(--radius-pill);background:#fff;color:var(--ink);font:500 14px/20px var(--font-sans);cursor:pointer}
+  .lib-filter-btn:hover{border-color:var(--ink)}
+  .lib-filters.is-open .lib-filter-btn{background:var(--ink);border-color:var(--ink);color:#fff}
+  .lib-filter-btn__n{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px}
+  .lib-filters.is-open .lib-filter-btn__n{background:#fff;color:var(--ink)}
+  .lib-filters .chips{display:none;order:3;flex:1 0 100%;flex-wrap:wrap;gap:6px;padding:var(--space-3);background:var(--wash);border-radius:var(--radius-md)}
+  .lib-filters.is-open .chips{display:flex}
+  .lib-filters .chip{background:#fff;padding:6px 12px;font-size:13px;line-height:18px}
+  .lib-filters .chip[aria-pressed="true"]{background:var(--ink);color:#fff}
+  .lib-filters .sort{flex:1 1 0;min-width:0;margin-left:0}
+  .lib-filters .sort label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .lib-filters .sort .bw-input{width:100%}
   .chip__l{display:none}
   .chip__s{display:inline}
-  .lib-tabs{margin-top:var(--space-6)}
 }
 /* Redeem prompt sits under the library intro */
 .lib-redeem{padding:var(--space-6);margin:calc(-1 * var(--space-4)) 0 var(--space-8)}

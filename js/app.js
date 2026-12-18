@@ -54,7 +54,7 @@
 
   let flash = null;          // one-off message shown on next render
   let lastPath = null;
-  const lib = { q: "", sys: "all", sort: "title-asc", tab: "owned", limit: 24, tsort: { k: "title", d: "asc" } };
+  const lib = { q: "", sys: "all", sort: "title-asc", tab: "owned", limit: 24, tsort: { k: "title", d: "asc" }, filterOpen: false };
   const ui = { upgradeDone: false, cancelDone: false, paymentDone: false, redeem: null };
 
   /* ---------------- Helpers ---------------- */
@@ -523,7 +523,6 @@
      MY LIBRARY
      ======================================================================= */
   function library() {
-    const n40 = BOOKS.filter(b => b.system === S40).length, naos = BOOKS.length - n40;
     return accountPage({
       active: "library", crumbs: [["My Library"]], title: "My Library",
       intro: "Read the ones you own, or find the ones you don't in the Warhammer store.",
@@ -531,23 +530,16 @@
       <section class="card card--wash lib-redeem">
         <div class="row row--between"><div><h2 class="t-heading">Got a code in a printed codex or battletome?</h2><p class="muted t-small" style="margin-top:4px">Redeem it to unlock the digital edition in your library.</p></div><a class="bw-btn bw-btn--secondary" href="#/account/redeem">${ico("gift", "ico--sm")}Redeem a code</a></div>
       </section>
-      <div class="lib-tools">
-        <div class="bw-field"><label for="lib-q" class="lib-q-label">Search the library ${pin("01")}</label>
-          <div class="search">${ico("search")}<input class="bw-input" id="lib-q" type="search" placeholder="Search by title" value="${esc(lib.q)}" autocomplete="off"><button class="bw-btn bw-btn--ghost clear" data-action="lib-clear" aria-label="Clear search" ${lib.q ? "" : "hidden"}>${ico("close", "ico--sm")}</button></div>
-        </div>
-      </div>
-      <div class="lib-bar">
-        <div class="chips" role="group" aria-label="Filter by game">
-          ${[["all", "All", "All", BOOKS.length], ["40k", S40, "40,000", n40], ["aos", SAOS, "Age of Sigmar", naos]].map(([v, l, sh, c]) => `<button class="chip" data-action="lib-sys" data-v="${v}" aria-pressed="${lib.sys === v}"><span class="chip__l">${l}</span><span class="chip__s">${sh}</span> <span class="count">${c}</span></button>`).join("")}
-          ${pin("03")}
-        </div>
-      </div>
+      <section class="lib-tools" aria-labelledby="lib-q-h">
+        <h2 class="lib-q-h" id="lib-q-h"><label for="lib-q">Search the library</label> ${pin("01")}</h2>
+        <div class="search">${ico("search")}<input class="bw-input" id="lib-q" type="search" placeholder="Search by title" value="${esc(lib.q)}" autocomplete="off"><button class="bw-btn bw-btn--ghost clear" data-action="lib-clear" aria-label="Clear search" ${lib.q ? "" : "hidden"}>${ico("close", "ico--sm")}</button></div>
+      </section>
       <p class="sr-only" aria-live="polite" id="lib-live"></p>
       <div id="lib-results">${libraryResults()}</div>
       ${notes([
         ["01", "Search matches any part of the title as you type (case-insensitive)."],
         ["02", "Sort dropdown applies to the Available tab; the Unlocked table sorts from its column headings. Live site shows no release dates: order follows the live default and the year comes from the store URL."],
-        ["03", "Filter by game. Search and game filters apply to both tabs, and the tab counts update to match."],
+        ["03", "Filter by game, under the tabs. On mobile the filters fold behind a Filter button. Search and game filters apply to both tabs, and the tab counts update to match."],
         ["04", "Tabs split 'Unlocked' (books the customer owns, shown as a sortable table: click a column heading to sort, again to reverse) from 'Available to purchase' (link to the matching Warhammer store page in a new tab). Arrow keys move between tabs."]
       ])}`
     });
@@ -563,9 +555,9 @@
     const owned = list.filter(b => S.owned.includes(b.id));
     const rest = list.filter(b => !S.owned.includes(b.id));
     const live = $("#lib-live"); if (live) live.textContent = `${owned.length} owned and ${rest.length} available books match`;
-    if (!owned.length && !rest.length) {
-      return `<div class="empty">${ico("search", "ico--lg")}<h2 class="t-heading" style="margin-top:8px">No books match ${q ? `“${esc(lib.q)}”` : "these filters"}</h2><p>Try a different spelling, or clear your search and filters.</p><button class="bw-btn bw-btn--outline" data-action="lib-reset">Clear search and filters</button></div>`;
-    }
+    const n40 = BOOKS.filter(b => b.system === S40).length, naos = BOOKS.length - n40;
+    const chips = [["all", "All", "All", BOOKS.length], ["40k", S40, "40,000", n40], ["aos", SAOS, "Age of Sigmar", naos]].map(([v, l, sh, c]) => `<button class="chip" data-action="lib-sys" data-v="${v}" aria-pressed="${lib.sys === v}"><span class="chip__l">${l}</span><span class="chip__s">${sh}</span> <span class="count">${c}</span></button>`).join("");
+    const noneMsg = `<div class="empty">${ico("search", "ico--lg")}<h2 class="t-heading" style="margin-top:8px">No books match ${q ? `“${esc(lib.q)}”` : "these filters"}</h2><p>Try a different spelling, or clear your search and filters.</p><button class="bw-btn bw-btn--outline" data-action="lib-reset">Clear search and filters</button></div>`;
     const isOwn = lib.tab === "owned";
     const items = isOwn ? owned : rest;
     const shown = isOwn ? items : items.slice(0, lib.limit);
@@ -580,8 +572,12 @@
     return `
       <div class="lib-tabs" role="tablist" aria-label="Library">${tab("owned", "Unlocked", owned.length)}${tab("store", "Available to purchase", rest.length)}${pin("04")}</div>
       <section class="lib-group" id="lib-panel" role="tabpanel" aria-labelledby="tab-${lib.tab}">
-        ${isOwn || !items.length ? "" : `<div class="lib-group__head lib-group__head--tools">${sortSel}</div>`}
-        ${!items.length ? emptyMsg : isOwn ? ownedTable(items) : `<div class="store-cards">${shown.map(storeCard).join("")}</div>`}
+        <div class="lib-filters ${lib.filterOpen ? "is-open" : ""}">
+          <button class="lib-filter-btn" data-action="lib-filter-toggle" aria-expanded="${lib.filterOpen}" aria-controls="lib-chips">${ico("sliders", "ico--sm")}Filter${lib.sys !== "all" ? `<span class="lib-filter-btn__n">1</span>` : ""}</button>
+          <div class="chips" id="lib-chips" role="group" aria-label="Filter by game">${chips}${pin("03")}</div>
+          ${isOwn ? "" : sortSel}
+        </div>
+        ${!owned.length && !rest.length ? noneMsg : !items.length ? emptyMsg : isOwn ? ownedTable(items) : `<div class="store-cards">${shown.map(storeCard).join("")}</div>`}
         ${items.length > shown.length ? `<div class="row" style="justify-content:center;margin-top:32px;flex-direction:column;gap:8px"><span class="t-small muted">Showing ${shown.length} of ${items.length}</span><button class="bw-btn bw-btn--outline" data-action="lib-more">Show more books</button></div>` : ""}
       </section>`;
   }
@@ -1231,7 +1227,8 @@
         onConfirm() { S.addresses = S.addresses.filter(x => x !== a); if (a.def && S.addresses[0]) S.addresses[0].def = true; save(); rerender(); toast("Address removed"); } });
     },
     "delete-account"() { deleteModal(); },
-    "lib-sys"(el) { lib.sys = el.dataset.v; lib.limit = 24; $$("[data-action=lib-sys]").forEach(b => b.setAttribute("aria-pressed", String(b === el))); $("#lib-results").innerHTML = libraryResults(); },
+    "lib-sys"(el) { lib.sys = el.dataset.v; lib.limit = 24; $("#lib-results").innerHTML = libraryResults(); $(`[data-action=lib-sys][data-v=${lib.sys}]`)?.focus(); },
+    "lib-filter-toggle"() { lib.filterOpen = !lib.filterOpen; const f = $(".lib-filters"), b = $(".lib-filter-btn"); f.classList.toggle("is-open", lib.filterOpen); b.setAttribute("aria-expanded", String(lib.filterOpen)); },
     "lib-tsort"(el) { const key = el.dataset.k; lib.tsort = lib.tsort.k === key ? { k: key, d: lib.tsort.d === "asc" ? "desc" : "asc" } : { k: key, d: key === "year" ? "desc" : "asc" }; $("#lib-results").innerHTML = libraryResults(); $(`[data-action=lib-tsort][data-k=${key}]`)?.focus(); },
     "lib-tab"(el) { lib.tab = el.dataset.v; lib.limit = 24; $("#lib-results").innerHTML = libraryResults(); const t = $(`#tab-${lib.tab}`); if (t) { t.focus(); t.scrollIntoView({ block: "nearest", inline: "nearest" }); } },
     "lib-more"() { lib.limit += 24; $("#lib-results").innerHTML = libraryResults(); },
