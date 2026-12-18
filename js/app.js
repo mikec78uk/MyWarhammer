@@ -405,13 +405,14 @@
      ======================================================================= */
   function details() {
     const u = S.user;
-    const addr = S.addresses.map(a => `
-      <div class="addr">
-        <div class="row row--between"><strong>${esc(a.name)}</strong>${a.def ? '<span class="tag tag--accent">Default</span>' : ""}</div>
-        <address>${[a.line1, a.line2, a.city, a.county, a.postcode, a.country].filter(Boolean).map(esc).join("<br>")}</address>
-        <div class="row"><button class="bw-btn bw-btn--ghost bw-btn--sm" data-action="edit-address" data-id="${a.id}">${ico("edit", "ico--sm")}Edit</button>
-        <button class="bw-btn bw-btn--ghost bw-btn--sm" data-action="remove-address" data-id="${a.id}">${ico("trash", "ico--sm")}Remove</button></div>
-      </div>`).join("");
+    const addr = [...S.addresses].sort((x, y) => (y.def ? 1 : 0) - (x.def ? 1 : 0)).map(a => `
+      <li class="addr-row">
+        <div class="addr-row__body">
+          ${a.def ? '<p class="addr-row__label">Default delivery address</p>' : ""}
+          <address>${[a.name, a.line1, a.line2, a.city, a.county, a.postcode, a.country].filter(Boolean).map(esc).join("<br>")}</address>
+        </div>
+        <button class="addr-row__edit" data-action="edit-address" data-id="${a.id}">Edit<span class="sr-only"> address: ${esc(a.line1)}</span></button>
+      </li>`).join("");
     return accountPage({
       active: "details", crumbs: [["My Details"]], title: "My Details",
       intro: "Keep your personal details, sign-in and delivery addresses up to date.",
@@ -452,11 +453,9 @@
           </section>
 
           <section class="card" aria-labelledby="ad-h">
-            <div class="card__head"><div><h2 id="ad-h" class="t-heading">Saved addresses ${pin("03")}</h2><p>Used for delivery and billing at checkout.</p></div></div>
-            <div class="addr-grid">
-              ${addr}
-              <button class="addr addr--add" data-action="add-address">${ico("plus")}<span>Add a new address</span></button>
-            </div>
+            <div class="card__head"><div><h2 id="ad-h" class="t-heading">Saved delivery addresses ${pin("03")}</h2><p>Used for delivery and billing at checkout.</p></div></div>
+            ${S.addresses.length ? `<ul class="addr-list">${addr}</ul>` : `<p class="muted addr-empty">You haven't saved any delivery addresses yet.</p>`}
+            <div class="addr-foot"><button class="bw-btn bw-btn--primary" data-action="add-address">Add address</button></div>
           </section>
 
           <section class="card danger-zone" aria-labelledby="del-h">
@@ -486,7 +485,7 @@
       ${notes([
         ["01", "First / last name and phone are editable. Inline validation; success message on save."],
         ["02", "Email is read-only. Password change triggers an SSO email; the reset journey itself is out of scope."],
-        ["03", "Add and edit happen in a modal so the customer stays in this section."],
+        ["03", "List with dividers, default address first and labelled. Add and edit happen in a modal so the customer stays in this section; Remove lives inside the edit modal."],
         ["04", "Destructive. Needs explicit confirmation in a modal before deletion."],
         ["05", "Editorial: signposts Customer Services (warhammer.com/contact-us)."],
         ["06", "Newsletter sign-up, as on the live site. Live hands off to an external email preference centre and can't show whether you're already subscribed; this shows the ideal (status shown in place)."]
@@ -515,7 +514,7 @@
           ${field("ad-postcode", "Postcode", a.postcode, { ac: "postal-code", req: true })}
           <div class="span-2"><label class="check"><input type="checkbox" id="ad-def" ${a.def ? "checked" : ""}> Make this my default address</label></div>
         </div></div>
-        <div class="modal__foot"><button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit">${editing ? "Save address" : "Add address"}</button></div>
+        <div class="modal__foot">${editing ? `<button type="button" class="bw-btn bw-btn--ghost addr-remove" data-action="remove-address" data-id="${id}">${ico("trash", "ico--sm")}Remove address</button>` : ""}<button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit">${editing ? "Save address" : "Add address"}</button></div>
       </form>`, "lg");
   }
 
@@ -626,6 +625,7 @@
     const b = $("#fs-clear"); if (b) { b.textContent = n ? `Clear (${n})` : "Clear"; b.disabled = !n; }
   }
   /* Redeem a code from the library */
+  const demoCodes = (target, codes) => codes.map(c => `<button type="button" class="demo-code" data-action="fill-code" data-target="${target}" data-code="${c}">${c}</button>`).join(" ");
   function libRedeemModal() {
     openModal(`
       <form data-form="libredeem" novalidate>
@@ -634,7 +634,7 @@
           <div class="bw-field"><label for="lr-code">Your code ${pin("05")}</label>
             <div class="redeem-box"><input class="bw-input" id="lr-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" aria-describedby="lr-err lr-help"><button class="bw-btn bw-btn--primary" type="submit" id="lr-btn">Redeem</button></div>
             <small class="bw-field__error" id="lr-err" hidden></small>
-            <small id="lr-help">Prototype: try CODEX2026 or BATTLETOME26. USED1234, EXPIRED01 or any other code show errors.</small></div></div>
+            <small id="lr-help" class="demo-codes">Prototype, tap to fill: ${demoCodes("lr-code", ["CODEX2026", "BATTLETOME26"])} unlock a book · ${demoCodes("lr-code", ["USED1234", "EXPIRED01", "WHPLUSGIFT"])} show errors</small></div></div>
       </form>`);
   }
   function libRedeemSuccess(b) {
@@ -647,7 +647,7 @@
         <div class="lr-book">${b.cover ? `<img src="${b.cover}" alt="">` : ""}<div><strong>${esc(b.title)}</strong><span class="muted t-small">${b.system} · ${b.edition}</span></div></div>
         <p class="muted">You can read the digital edition now on any device signed in to your Warhammer account.</p>
       </div>
-      <div class="modal__foot"><button type="button" class="bw-btn bw-btn--outline" data-action="lib-redeem-done">Done</button><a class="bw-btn bw-btn--primary" href="#/account/library/read/${b.id}">${ico("book", "ico--sm")}Read now</a></div>`;
+      <div class="modal__foot"><a class="bw-btn bw-btn--secondary" href="#/account/library/read/${b.id}" aria-label="View ${esc(b.title)}">${ico("book", "ico--sm")}View</a><button type="button" class="bw-btn bw-btn--primary" data-action="lib-redeem-done">Done</button></div>`;
     dlg.querySelector(".modal__foot [data-action=lib-redeem-done]").focus();
   }
   function storeCard(b) {
@@ -1126,7 +1126,7 @@
         <div class="modal__head"><div><h2 class="t-title" id="m-title">Redeem a gift voucher or promo code</h2><p class="muted t-small" style="margin-top:4px">We'll apply it to your Warhammer+ subscription.</p></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
         <div class="modal__body"><div id="v-msg"></div>
           <div class="bw-field"><label for="v-code">Your code</label><div class="redeem-box"><input class="bw-input" id="v-code" autocomplete="off" placeholder="XXXX-XXXX"><button class="bw-btn bw-btn--primary" type="submit">Apply code</button></div>
-          <small class="bw-field__error" id="v-err" hidden></small><small>Try WHPLUSGIFT, PROMO10, MAXED10 or ERROR500.</small></div></div>
+          <small class="bw-field__error" id="v-err" hidden></small><small class="demo-codes">Prototype, tap to fill: ${demoCodes("v-code", ["WHPLUSGIFT", "PROMO10", "MAXED10", "ERROR500"])}</small></div></div>
       </form>`);
   }
   function confirmModal({ title, body, confirm, danger, onConfirm }) {
@@ -1278,6 +1278,7 @@
     "lib-sheet-clear"() { const a = $("input[name=fs-sort][value=title-asc]"), b = $("input[name=fs-sys][value=all]"); if (a) a.checked = true; if (b) b.checked = true; libSheetCount(); $("button[type=submit]", $("#modal"))?.focus(); },
     "lib-tsort"() { lib.sort = lib.sort === "title-asc" ? "title-desc" : "title-asc"; $("#lib-results").innerHTML = libraryResults(); $("[data-action=lib-tsort]")?.focus(); },
     "lib-redeem"() { libRedeemModal(); },
+    "fill-code"(el) { const i = $("#" + el.dataset.target); if (!i) return; i.value = el.dataset.code; i.removeAttribute("aria-invalid"); const e = i.closest(".bw-field")?.querySelector(".bw-field__error"); if (e) e.hidden = true; i.focus(); },
     "lib-redeem-done"() { closeModal(true); const row = lib.justAdded && $(`#row-${lib.justAdded}`); if (row) { row.scrollIntoView({ block: "center", behavior: "smooth" }); row.querySelector("a")?.focus({ preventScroll: true }); } },
     "lib-tab"(el) { lib.tab = el.dataset.v; lib.limit = 24; $("#lib-results").innerHTML = libraryResults(); const t = $(`#tab-${lib.tab}`); if (t) { t.focus(); t.scrollIntoView({ block: "nearest", inline: "nearest" }); } },
     "lib-more"() { lib.limit += 24; $("#lib-results").innerHTML = libraryResults(); },
@@ -1390,7 +1391,7 @@
         if (!r.ok) return fail(r);
         Object.assign(lib, { tab: "owned", q: "", sys: "all", justAdded: r.book.id });
         const y = window.scrollY, dlg = $("#modal"); dlg && dlg.remove(); rerender(); dlg && document.body.appendChild(dlg); document.body.style.overflow = dlg ? "hidden" : ""; window.scrollTo(0, y);
-        libRedeemSuccess(r.book); toast(esc(r.book.title) + " added to your library");
+        libRedeemSuccess(r.book);
       }, 700);
     },
     voucher(f) {

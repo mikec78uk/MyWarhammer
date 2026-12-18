@@ -494,3 +494,24 @@ th[aria-sort="ascending"] .th-sort__ico,th[aria-sort="descending"] .th-sort__ico
   .lib-blank__actions .bw-btn{width:100%;justify-content:center}
   .lib-avail-h{font-size:18px;line-height:24px;padding-bottom:10px;margin-bottom:20px}
 }
+
+/* ---------- Saved delivery addresses: divided list ---------- */
+.addr-list{list-style:none;margin:var(--space-4) 0 0;padding:0}
+.addr-row{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-4);padding:var(--space-6) 0;border-bottom:1px solid var(--line-strong)}
+.addr-row:first-child{padding-top:var(--space-2)}
+.addr-row:last-child{border-bottom:0}
+.addr-row__label{font:500 16px/24px var(--font-sans);color:var(--ink);margin:0 0 4px}
+.addr-row address{font-style:normal;font-size:16px;line-height:24px;color:var(--ink-muted)}
+.addr-row__edit{background:none;border:0;padding:4px 0;font:500 14px/20px var(--font-sans);color:var(--ink);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px;cursor:pointer;flex:none}
+.addr-row__edit:hover{color:var(--ink-muted)}
+.addr-empty{margin-top:var(--space-4)}
+.addr-foot{display:flex;justify-content:flex-end;margin-top:var(--space-4)}
+.modal__foot .addr-remove{margin-right:auto;color:var(--error, #d30005)}
+@media (max-width:640px){
+  .addr-row{padding:var(--space-4) 0}
+  .addr-foot .bw-btn{width:100%;justify-content:center}
+}
+/* Prototype-only: tappable demo codes */
+.demo-codes{line-height:28px}
+.demo-code{display:inline-block;padding:0 8px;margin:2px 0;border:1px dashed var(--line-strong);border-radius:6px;background:#fff;font:500 12px/22px var(--font-mono, "JetBrains Mono", monospace);color:var(--ink);cursor:pointer}
+.demo-code:hover{border-color:var(--ink);background:var(--wash)}
