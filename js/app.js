@@ -54,7 +54,7 @@
 
   let flash = null;          // one-off message shown on next render
   let lastPath = null;
-  const lib = { q: "", sys: "all", sort: "title-asc", ownedOnly: false, limit: 24 };
+  const lib = { q: "", sys: "all", sort: "title-asc", tab: "owned", limit: 24, tsort: { k: "title", d: "asc" } };
   const ui = { upgradeDone: false, cancelDone: false, paymentDone: false, redeem: null };
 
   /* ---------------- Helpers ---------------- */
@@ -168,7 +168,9 @@
           ${pin("G1")}
         </nav>
         <div class="gh__right">
-          ${S.signedIn && hasPlus() && !S.cancelled ? `<span class="gh__plus">${ico("star", "ico--sm")}Warhammer+</span>` : ""}
+          ${!S.signedIn ? "" : hasPlus()
+            ? `<a class="gh__plus" href="#/account/subscriptions" title="Manage your subscription in My Subscriptions">${ico("star", "ico--sm")}Warhammer+ subscriber</a>`
+            : `<a class="gh__upgrade" href="${URLS.plus}" target="_blank" rel="noopener">Upgrade to Warhammer+<span class="sr-only"> (opens in a new tab)</span></a>`}
           <button class="gh__link gh__lang" data-action="toggle-menu" data-menu="dd-lang" aria-expanded="false" aria-controls="dd-lang" aria-label="Please select your country. Current: ${esc(l.region)} - ${esc(l.lang)}">${ico("globe", "ico--sm")}<span>${localeShort(l)}</span>${ico("chevDown", "ico--sm")}</button>
           <div class="dd dd--lang" id="dd-lang" hidden><p class="t-label faint" style="padding:8px 12px 4px">Please select your country</p><ul class="locales locales--list">${localeItems()}</ul></div>
           ${pin("G2")}
@@ -524,34 +526,29 @@
     const n40 = BOOKS.filter(b => b.system === S40).length, naos = BOOKS.length - n40;
     return accountPage({
       active: "library", crumbs: [["My Library"]], title: "My Library",
-      intro: "Every Warhammer 40,000 codex and Age of Sigmar battletome, from 9th edition onwards, in one place. Read the ones you own, or find the ones you don't in the Warhammer store.",
+      intro: "Read the ones you own, or find the ones you don't in the Warhammer store.",
       body: `
+      <section class="card card--wash lib-redeem">
+        <div class="row row--between"><div><h2 class="t-heading">Got a code in a printed codex or battletome?</h2><p class="muted t-small" style="margin-top:4px">Redeem it to unlock the digital edition in your library.</p></div><a class="bw-btn bw-btn--secondary" href="#/account/redeem">${ico("gift", "ico--sm")}Redeem a code</a></div>
+      </section>
       <div class="lib-tools">
-        <div class="bw-field"><label for="lib-q">Search the library ${pin("01")}</label>
-          <div class="search">${ico("search")}<input class="bw-input" id="lib-q" type="search" placeholder="Search by title, e.g. Space Marines" value="${esc(lib.q)}" autocomplete="off"><button class="bw-btn bw-btn--ghost clear" data-action="lib-clear" aria-label="Clear search" ${lib.q ? "" : "hidden"}>${ico("close", "ico--sm")}</button></div>
+        <div class="bw-field"><label for="lib-q" class="lib-q-label">Search the library ${pin("01")}</label>
+          <div class="search">${ico("search")}<input class="bw-input" id="lib-q" type="search" placeholder="Search by title" value="${esc(lib.q)}" autocomplete="off"><button class="bw-btn bw-btn--ghost clear" data-action="lib-clear" aria-label="Clear search" ${lib.q ? "" : "hidden"}>${ico("close", "ico--sm")}</button></div>
         </div>
-        <div class="sort"><label for="lib-sort">Sort by ${pin("02")}</label>
-          <select class="bw-input" id="lib-sort">
-            ${[["title-asc", "Title A–Z"], ["title-desc", "Title Z–A"], ["date-desc", "Release date: newest"], ["date-asc", "Release date: oldest"]].map(([v, l]) => `<option value="${v}"${lib.sort === v ? " selected" : ""}>${l}</option>`).join("")}
-          </select></div>
       </div>
       <div class="lib-bar">
         <div class="chips" role="group" aria-label="Filter by game">
-          ${[["all", "All", BOOKS.length], ["40k", S40, n40], ["aos", SAOS, naos]].map(([v, l, c]) => `<button class="chip" data-action="lib-sys" data-v="${v}" aria-pressed="${lib.sys === v}">${l} <span class="count">${c}</span></button>`).join("")}
+          ${[["all", "All", "All", BOOKS.length], ["40k", S40, "40,000", n40], ["aos", SAOS, "Age of Sigmar", naos]].map(([v, l, sh, c]) => `<button class="chip" data-action="lib-sys" data-v="${v}" aria-pressed="${lib.sys === v}"><span class="chip__l">${l}</span><span class="chip__s">${sh}</span> <span class="count">${c}</span></button>`).join("")}
           ${pin("03")}
         </div>
-        <label class="check"><span class="switch"><input type="checkbox" id="lib-owned" ${lib.ownedOnly ? "checked" : ""}><span></span></span> Show only books I own</label>
       </div>
       <p class="sr-only" aria-live="polite" id="lib-live"></p>
       <div id="lib-results">${libraryResults()}</div>
-      <section class="card card--wash" style="margin-top:16px">
-        <div class="row row--between"><div><h2 class="t-heading">Got a code in a printed codex or battletome?</h2><p class="muted t-small" style="margin-top:4px">Redeem it to unlock the digital edition in your library.</p></div><a class="bw-btn bw-btn--secondary" href="#/account/redeem">${ico("gift", "ico--sm")}Redeem a code</a></div>
-      </section>
       ${notes([
         ["01", "Search matches any part of the title as you type (case-insensitive)."],
-        ["02", "Sort by title or release date; applies to both groups. Live site shows no release dates: order follows the live default and the year comes from the store URL."],
-        ["03", "Filter by game. 'Show only books I own' hides the store group."],
-        ["04", "Owned books are grouped first and open the digital edition; others link to the matching Warhammer store page in a new tab."]
+        ["02", "Sort dropdown applies to the Available tab; the Unlocked table sorts from its column headings. Live site shows no release dates: order follows the live default and the year comes from the store URL."],
+        ["03", "Filter by game. Search and game filters apply to both tabs, and the tab counts update to match."],
+        ["04", "Tabs split 'Unlocked' (books the customer owns, shown as a sortable table: click a column heading to sort, again to reverse) from 'Available to purchase' (link to the matching Warhammer store page in a new tab). Arrow keys move between tabs."]
       ])}`
     });
   }
@@ -564,23 +561,63 @@
     };
     list.sort(sorters[lib.sort]);
     const owned = list.filter(b => S.owned.includes(b.id));
-    const rest = lib.ownedOnly ? [] : list.filter(b => !S.owned.includes(b.id));
-    const live = $("#lib-live"); if (live) live.textContent = `${owned.length} owned and ${rest.length} other books shown`;
+    const rest = list.filter(b => !S.owned.includes(b.id));
+    const live = $("#lib-live"); if (live) live.textContent = `${owned.length} owned and ${rest.length} available books match`;
     if (!owned.length && !rest.length) {
       return `<div class="empty">${ico("search", "ico--lg")}<h2 class="t-heading" style="margin-top:8px">No books match ${q ? `“${esc(lib.q)}”` : "these filters"}</h2><p>Try a different spelling, or clear your search and filters.</p><button class="bw-btn bw-btn--outline" data-action="lib-reset">Clear search and filters</button></div>`;
     }
-    const shown = rest.slice(0, lib.limit);
+    const isOwn = lib.tab === "owned";
+    const items = isOwn ? owned : rest;
+    const shown = isOwn ? items : items.slice(0, lib.limit);
+    const tab = (id, label, n) => `<button class="lib-tab" role="tab" id="tab-${id}" data-action="lib-tab" data-v="${id}" aria-selected="${lib.tab === id}" aria-controls="lib-panel" tabindex="${lib.tab === id ? 0 : -1}">${label} <span class="lib-tab__n">(${n})</span></button>`;
+    const sortSel = `<div class="sort"><label for="lib-sort">Sort by ${pin("02")}</label>
+          <select class="bw-input" id="lib-sort">
+            ${[["title-asc", "Title A–Z"], ["title-desc", "Title Z–A"], ["date-desc", "Release date: newest"], ["date-asc", "Release date: oldest"]].map(([v, l]) => `<option value="${v}"${lib.sort === v ? " selected" : ""}>${l}</option>`).join("")}
+          </select></div>`;
+    const emptyMsg = isOwn
+      ? `<p class="muted">You don't own any books that match. ${q || lib.sys !== "all" ? "" : `<a href="#/account/redeem">Redeem a code</a> to add one.`}</p>`
+      : `<p class="muted">You own every book that matches. Nice.</p>`;
     return `
-      <section class="lib-group" aria-labelledby="own-h">
-        <div class="lib-group__head"><h2 id="own-h" class="t-heading">In your library ${pin("04")}</h2><span class="t-small">${owned.length} book${owned.length === 1 ? "" : "s"}</span></div>
-        ${owned.length ? `<div class="books">${owned.map(bookCard).join("")}</div>` : `<p class="muted">You don't own any books that match. ${q || lib.sys !== "all" ? "" : `<a href="#/account/redeem">Redeem a code</a> to add one.`}</p>`}
-      </section>
-      ${lib.ownedOnly ? "" : `
-      <section class="lib-group" aria-labelledby="store-h">
-        <div class="lib-group__head"><h2 id="store-h" class="t-heading">Available in the Warhammer store</h2><span class="t-small">${rest.length} book${rest.length === 1 ? "" : "s"}</span></div>
-        ${rest.length ? `<div class="books">${shown.map(bookCard).join("")}</div>` : `<p class="muted">You own every book that matches. Nice.</p>`}
-        ${rest.length > shown.length ? `<div class="row" style="justify-content:center;margin-top:32px;flex-direction:column;gap:8px"><span class="t-small muted">Showing ${shown.length} of ${rest.length}</span><button class="bw-btn bw-btn--outline" data-action="lib-more">Show more books</button></div>` : ""}
-      </section>`}`;
+      <div class="lib-tabs" role="tablist" aria-label="Library">${tab("owned", "Unlocked", owned.length)}${tab("store", "Available to purchase", rest.length)}${pin("04")}</div>
+      <section class="lib-group" id="lib-panel" role="tabpanel" aria-labelledby="tab-${lib.tab}">
+        ${isOwn || !items.length ? "" : `<div class="lib-group__head lib-group__head--tools">${sortSel}</div>`}
+        ${!items.length ? emptyMsg : isOwn ? ownedTable(items) : `<div class="store-cards">${shown.map(storeCard).join("")}</div>`}
+        ${items.length > shown.length ? `<div class="row" style="justify-content:center;margin-top:32px;flex-direction:column;gap:8px"><span class="t-small muted">Showing ${shown.length} of ${items.length}</span><button class="bw-btn bw-btn--outline" data-action="lib-more">Show more books</button></div>` : ""}
+      </section>`;
+  }
+  function ownedTable(items) {
+    const { k, d } = lib.tsort, dir = d === "asc" ? 1 : -1;
+    const edN = b => parseInt(b.edition) || 0;
+    const cmp = {
+      title: (a, b) => a.title.localeCompare(b.title),
+      game: (a, b) => a.system.localeCompare(b.system) || a.title.localeCompare(b.title),
+      edition: (a, b) => edN(a) - edN(b) || a.title.localeCompare(b.title),
+      year: (a, b) => b.rank - a.rank
+    };
+    const rows = [...items].sort((a, b) => cmp[k](a, b) * dir);
+    const th = (key, label, cls = "") => {
+      const on = k === key;
+      return `<th scope="col" class="${cls}" aria-sort="${on ? (d === "asc" ? "ascending" : "descending") : "none"}"><button class="th-sort" data-action="lib-tsort" data-k="${key}">${label}<span class="th-sort__ico" aria-hidden="true">${on ? (d === "asc" ? "↑" : "↓") : "↕"}</span></button></th>`;
+    };
+    const coverTitle = b => b.title.replace(/^(Codex Supplement|Codex|Battletome|Order Battletome|Destruction Battletome|Chaos Battletome|Death Battletome): /, "");
+    return `<div class="lib-table-wrap"><table class="lib-table">
+      <caption class="sr-only">Books you have unlocked. Column headings sort the table.</caption>
+      <thead><tr><th scope="col" class="lt-cover"><span class="sr-only">Cover</span></th>${th("title", "Title")}${th("game", "Game", "lt-hide-sm")}${th("edition", "Edition", "lt-hide-sm")}${th("year", "Released", "lt-hide-sm")}<th scope="col" class="lt-act"><span class="sr-only">Action</span></th></tr></thead>
+      <tbody>${rows.map(b => `<tr>
+        <td class="lt-cover">${b.cover ? `<img src="${b.cover}" alt="" loading="lazy" decoding="async">` : `<span class="lt-ph">${esc(coverTitle(b))}</span>`}</td>
+        <td class="lt-title"><a href="#/account/library/read/${b.id}">${esc(b.title)}</a><span class="lt-meta">${b.system} · ${b.edition} · ${b.year}</span></td>
+        <td class="lt-hide-sm">${b.system}</td><td class="lt-hide-sm">${b.edition}</td><td class="lt-hide-sm">${b.year}</td>
+        <td class="lt-act"><a class="bw-btn bw-btn--sm bw-btn--secondary" href="#/account/library/read/${b.id}" aria-label="Read ${esc(b.title)}">${ico("book", "ico--sm")}Read now</a></td>
+      </tr>`).join("")}</tbody></table></div>`;
+  }
+  function storeCard(b) {
+    const href = b.url || URLS.storeSearch(b.title);
+    return `<a class="store-card" href="${href}" target="_blank" rel="noopener">
+      <div class="store-card__cover">${b.cover ? `<img src="${b.cover}" alt="" loading="lazy" decoding="async">` : ""}</div>
+      <div class="store-card__body"><strong class="store-card__title">${esc(b.title)}</strong>
+        <span class="store-card__meta">${b.system} · ${b.edition}</span>
+        <span class="store-card__btn">Buy online<span class="sr-only"> (opens Warhammer store in a new tab)</span></span></div>
+    </a>`;
   }
   function bookCard(b) {
     const owned = S.owned.includes(b.id);
@@ -1195,9 +1232,11 @@
     },
     "delete-account"() { deleteModal(); },
     "lib-sys"(el) { lib.sys = el.dataset.v; lib.limit = 24; $$("[data-action=lib-sys]").forEach(b => b.setAttribute("aria-pressed", String(b === el))); $("#lib-results").innerHTML = libraryResults(); },
+    "lib-tsort"(el) { const key = el.dataset.k; lib.tsort = lib.tsort.k === key ? { k: key, d: lib.tsort.d === "asc" ? "desc" : "asc" } : { k: key, d: key === "year" ? "desc" : "asc" }; $("#lib-results").innerHTML = libraryResults(); $(`[data-action=lib-tsort][data-k=${key}]`)?.focus(); },
+    "lib-tab"(el) { lib.tab = el.dataset.v; lib.limit = 24; $("#lib-results").innerHTML = libraryResults(); const t = $(`#tab-${lib.tab}`); if (t) { t.focus(); t.scrollIntoView({ block: "nearest", inline: "nearest" }); } },
     "lib-more"() { lib.limit += 24; $("#lib-results").innerHTML = libraryResults(); },
     "lib-clear"() { lib.q = ""; const i = $("#lib-q"); i.value = ""; i.focus(); $("[data-action=lib-clear]").hidden = true; $("#lib-results").innerHTML = libraryResults(); },
-    "lib-reset"() { Object.assign(lib, { q: "", sys: "all", ownedOnly: false, limit: 24 }); rerender(); },
+    "lib-reset"() { Object.assign(lib, { q: "", sys: "all", limit: 24 }); rerender(); },
     "redeem-another"() { ui.redeem = null; rerender(); setTimeout(() => $("#rc-code") && $("#rc-code").focus()); },
     "open-voucher"() { voucherModal(); },
     "open-gift"() { giftModal(); },
@@ -1221,7 +1260,7 @@
       if (k === "signedIn" && !v && parse().path.startsWith("account")) { location.hash = "#/"; return; }
       rerender();
     },
-    "proto-reset"() { localStorage.removeItem(KEY); S = defaults(); Object.assign(lib, { q: "", sys: "all", sort: "title-asc", ownedOnly: false, limit: 24 }); ui.redeem = null; location.hash = "#/"; rerender(); toast("Prototype reset"); }
+    "proto-reset"() { localStorage.removeItem(KEY); S = defaults(); Object.assign(lib, { q: "", sys: "all", sort: "title-asc", tab: "owned", limit: 24, tsort: { k: "title", d: "asc" } }); ui.redeem = null; location.hash = "#/"; rerender(); toast("Prototype reset"); }
   };
 
   /* ---------------- Forms ---------------- */
@@ -1326,8 +1365,7 @@
     if (e.target.id === "up-terms" || e.target.id === "del-ok") { const er = $("#" + e.target.id.replace("-ok", "") + (e.target.id === "del-ok" ? "-err" : "-err")); er && (er.hidden = true); }
   });
   document.addEventListener("change", e => {
-    if (e.target.id === "lib-sort") { lib.sort = e.target.value; $("#lib-results").innerHTML = libraryResults(); }
-    if (e.target.id === "lib-owned") { lib.ownedOnly = e.target.checked; $("#lib-results").innerHTML = libraryResults(); }
+    if (e.target.id === "lib-sort") { lib.sort = e.target.value; $("#lib-results").innerHTML = libraryResults(); $("#lib-sort")?.focus(); }
     if (e.target.id === "up-terms" && e.target.checked) $("#up-terms-err").hidden = true;
     if (e.target.id === "del-ok" && e.target.checked) $("#del-err").hidden = true;
   });
@@ -1341,6 +1379,10 @@
       e.preventDefault();
       const items = $$(".locale", e.target.closest(".locales")), i = items.indexOf(e.target);
       const n = items[Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]; n && n.focus();
+    }
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && e.target.classList && e.target.classList.contains("lib-tab")) {
+      e.preventDefault();
+      const other = $$(".lib-tab").find(t => t !== e.target); other && other.click();
     }
     if (e.key === "Tab" && $("#modal")) {   // simple focus trap
       const f = $$("#modal a[href],#modal button:not([disabled]),#modal input,#modal select,#modal summary").filter(x => x.offsetParent !== null);
