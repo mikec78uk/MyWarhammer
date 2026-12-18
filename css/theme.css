@@ -515,3 +515,50 @@ th[aria-sort="ascending"] .th-sort__ico,th[aria-sort="descending"] .th-sort__ico
 .demo-codes{line-height:28px}
 .demo-code{display:inline-block;padding:0 8px;margin:2px 0;border:1px dashed var(--line-strong);border-radius:6px;background:#fff;font:500 12px/22px var(--font-mono, "JetBrains Mono", monospace);color:var(--ink);cursor:pointer}
 .demo-code:hover{border-color:var(--ink);background:var(--wash)}
+
+/* ---------- My Details: single column ---------- */
+.two-col--single{grid-template-columns:minmax(0,1fr);row-gap:var(--space-8)}
+.two-col--single .bw-btn--block{width:auto;display:inline-flex}
+.two-col--single .help-card{display:grid;grid-template-columns:280px minmax(0,1fr);column-gap:var(--space-8);align-items:center}
+.two-col--single .help-card .bw-ph{grid-row:1 / span 3;margin:0}
+.two-col--single .help-card > :not(.bw-ph){grid-column:2}
+.two-col--single .help-card > .bw-btn{justify-self:start}
+@media (max-width:640px){
+  .two-col--single .help-card{display:block}
+  .two-col--single .help-card .bw-ph{margin-bottom:var(--space-4)}
+  .two-col--single .bw-btn--block{width:100%;display:flex}
+}
+/* Phone country code with flag */
+.pd-code{width:132px;flex:none}
+/* Add address: left aligned like other buttons */
+.addr-foot{justify-content:flex-start}
+/* Delete account: red outline, no fill */
+.danger-zone{background:transparent;border:1.5px solid var(--error)}
+@media (max-width:640px){.pd-code{width:116px;padding-left:12px;padding-right:30px}}
+
+/* ---------- My Details: flat Nike-style sections ---------- */
+.two-col--single{row-gap:0}
+.two-col--single > .stack-lg > * + *{margin-top:0}
+.two-col--single .card{background:transparent;border:0;border-radius:0;padding:var(--space-10, 40px) 0;border-bottom:1px solid var(--line-strong)}
+.two-col--single > .stack-lg:first-child > .card:first-child{padding-top:var(--space-2)}
+.two-col--single .card__head{margin-bottom:var(--space-6)}
+.two-col--single .card__head h2,.two-col--single .card > h2.t-heading{font:500 24px/30px var(--font-display, var(--font-sans));letter-spacing:-.01em}
+.two-col--single .card__head p{font-size:16px;line-height:26px;margin-top:8px}
+.two-col--single .card__foot{border-top:0;padding-top:0}
+.two-col--single .help-card .bw-ph{background:var(--wash)}
+.two-col--single .card.danger-zone{border:1.5px solid var(--error);border-radius:var(--radius-lg);padding:var(--space-8);margin-top:var(--space-10, 40px)}
+.danger-zone h2,.two-col--single .danger-zone .card__head h2{color:var(--error)}
+@media (max-width:640px){
+  .two-col--single .card{padding:var(--space-8) 0}
+  .two-col--single .card__head h2,.two-col--single .card > h2.t-heading{font-size:20px;line-height:26px}
+  .two-col--single .card.danger-zone{padding:var(--space-6);margin-top:var(--space-8)}
+}
+/* Remove address: red outline button */
+.modal__foot .addr-remove{border:1.5px solid var(--error);color:var(--error);background:transparent;text-decoration:none;padding:11px 20px}
+.modal__foot .addr-remove:hover{background:var(--error-wash, #fdecec);border-color:var(--error)}
+/* Newsletter actions */
+.nl-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3) var(--space-6)}
+.nl-prefs{margin-top:var(--space-8)}
+.nl-prefs__h{font:500 18px/26px var(--font-sans);color:var(--ink)}
+.nl-prefs p{margin:4px 0 var(--space-4)}
+@media (max-width:640px){.nl-actions .bw-btn,.nl-prefs .bw-btn{width:100%;justify-content:center}.nl-prefs{margin-top:var(--space-6)}}

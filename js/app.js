@@ -17,6 +17,8 @@
     cookie: "https://www.warhammer.com/en-GB/legal/privacy-and-cookie-policy#Cookie%20Notice",
     terms: "https://www.mywarhammer.com/termsandconditions",
     plus: "https://warhammerplus.com/",
+    newsletter: "https://games-workshop.slgnt.eu/optiext/optiextension.dll?ID=PbkPioIi2OPuuZJNYIbPpPXeiNUE3YFeRk%2BgnKJ5zAj8YvRzzIHfFtC7TgGJCQRL3T2kUIo4g6QaHZRnvC&sg_lang=en&source=account",
+    newsletterPrefs: "https://games-workshop.slgnt.eu/optiext/optiextension.dll?ID=PbkPioIi2OPuuZJNYIbPpPXeiNUE3YFeRk%2BgnKJ5zAj8YvRzzIHfFtC7TgGJCQRL3T2kUIo4g6QaHZRnvC&sg_lang=en&source=account", // TBC: real preference-centre page
     storeSearch: t => "https://www.warhammer.com/en-GB/plp?search=" + encodeURIComponent(t)
   };
 
@@ -403,21 +405,22 @@
   /* =======================================================================
      MY DETAILS
      ======================================================================= */
+  const PHONE_CODES = [["+44", "🇬🇧", "United Kingdom"], ["+1", "🇺🇸", "United States / Canada"], ["+61", "🇦🇺", "Australia"], ["+33", "🇫🇷", "France"], ["+49", "🇩🇪", "Germany"], ["+34", "🇪🇸", "Spain"], ["+39", "🇮🇹", "Italy"], ["+81", "🇯🇵", "Japan"], ["+82", "🇰🇷", "South Korea"]];
   function details() {
     const u = S.user;
     const addr = [...S.addresses].sort((x, y) => (y.def ? 1 : 0) - (x.def ? 1 : 0)).map(a => `
       <li class="addr-row">
         <div class="addr-row__body">
-          ${a.def ? '<p class="addr-row__label">Default delivery address</p>' : ""}
+          ${a.def ? '<p class="addr-row__label">Default address</p>' : ""}
           <address>${[a.name, a.line1, a.line2, a.city, a.county, a.postcode, a.country].filter(Boolean).map(esc).join("<br>")}</address>
         </div>
         <button class="addr-row__edit" data-action="edit-address" data-id="${a.id}">Edit<span class="sr-only"> address: ${esc(a.line1)}</span></button>
       </li>`).join("");
     return accountPage({
       active: "details", crumbs: [["My Details"]], title: "My Details",
-      intro: "Keep your personal details, sign-in and delivery addresses up to date.",
+      intro: "Keep your personal details, sign-in and addresses up to date.",
       body: `
-      <div class="two-col">
+      <div class="two-col two-col--single">
         <div class="stack-lg">
           <section class="card" aria-labelledby="pd-h">
             <div class="card__head"><div><h2 id="pd-h" class="t-heading">Personal details ${pin("01")}</h2><p>How we address you and how we can reach you about orders.</p></div></div>
@@ -428,7 +431,7 @@
                 ${field("pd-last", "Last name", u.last, { ac: "family-name", req: true })}
                 <div class="bw-field span-2"><label for="pd-phone">Phone number <span class="muted" style="font-weight:400">(optional)</span></label>
                   <div class="row" style="flex-wrap:nowrap;gap:8px">
-                    <select class="bw-input" id="pd-code" style="width:110px" aria-label="Country code">${["+44", "+1", "+61", "+33", "+49", "+34", "+39", "+81", "+82"].map(c => `<option${c === u.phoneCode ? " selected" : ""}>${c}</option>`).join("")}</select>
+                    <select class="bw-input pd-code" id="pd-code" aria-label="Country code">${PHONE_CODES.map(([c, f, n]) => `<option value="${c}" aria-label="${n} ${c}"${c === u.phoneCode ? " selected" : ""}>${f}&nbsp;${c}</option>`).join("")}</select>
                     <input class="bw-input" id="pd-phone" type="tel" autocomplete="tel-national" value="${esc(u.phone)}" aria-describedby="pd-phone-help">
                   </div>
                   <small id="pd-phone-help">Used only for delivery updates and account security.</small></div>
@@ -453,42 +456,38 @@
           </section>
 
           <section class="card" aria-labelledby="ad-h">
-            <div class="card__head"><div><h2 id="ad-h" class="t-heading">Saved delivery addresses ${pin("03")}</h2><p>Used for delivery and billing at checkout.</p></div></div>
-            ${S.addresses.length ? `<ul class="addr-list">${addr}</ul>` : `<p class="muted addr-empty">You haven't saved any delivery addresses yet.</p>`}
+            <div class="card__head"><div><h2 id="ad-h" class="t-heading">Saved addresses ${pin("03")}</h2><p>Used for delivery and billing at checkout.</p></div></div>
+            ${S.addresses.length ? `<ul class="addr-list">${addr}</ul>` : `<p class="muted addr-empty">You haven't saved any addresses yet.</p>`}
             <div class="addr-foot"><button class="bw-btn bw-btn--primary" data-action="add-address">Add address</button></div>
           </section>
 
-          <section class="card danger-zone" aria-labelledby="del-h">
-            <div class="card__head"><div><h2 id="del-h" class="t-heading">Delete account ${pin("04")}</h2><p>Permanently delete your Warhammer account and the data linked to it. This can't be undone.</p></div></div>
-            <button class="bw-btn bw-btn--danger" data-action="delete-account">${ico("trash", "ico--sm")}Delete my account</button>
-          </section>
+
         </div>
 
         <div class="stack-lg">
         <section class="card" aria-labelledby="nl-h">
-          <h2 id="nl-h" class="t-heading">Warhammer Newsletter ${pin("06")}</h2>
-          ${S.newsletter
-            ? `<div class="alert alert--success" style="margin:12px 0" role="status">${ico("checkCircle")}<div><strong>You're subscribed</strong>Look out for the latest news, promotions and hobby tips in your inbox.</div></div>
-               <button class="bw-btn bw-btn--ghost" data-action="newsletter" data-v="0">Unsubscribe</button>`
-            : `<p class="muted" style="margin:8px 0 12px">Sign up to the Warhammer Newsletter for the latest news, promotions, hobby tips and more.</p>
-               <p class="t-small muted" style="margin-bottom:16px">Check out our ${ext(URLS.privacy, "privacy notice")} for details on how we'll use your information, and how we keep your data safe from marauding Orks.</p>
-               <button class="bw-btn bw-btn--secondary bw-btn--block" data-action="newsletter" data-v="1">${ico("mail", "ico--sm")}Subscribe</button>`}
+          <h2 id="nl-h" class="t-heading">Warhammer Newsletter ${pin("05")}</h2>
+          <p class="muted" style="margin:8px 0 12px">Sign up to the Warhammer Newsletter for the latest news, promotions, hobby tips and more.</p>
+          <p class="t-small muted" style="margin-bottom:16px">Check out our ${ext(URLS.privacy, "privacy notice")} for details on how we'll use your information, and how we keep your data safe from marauding Orks.</p>
+          <div class="nl-actions">${ext(URLS.newsletter, `${ico("mail", "ico--sm")}Subscribe`, "bw-btn bw-btn--secondary")}</div>
+          <div class="nl-prefs">
+            <h3 class="nl-prefs__h">Already subscribed?</h3>
+            <p class="muted t-small">Choose which emails you get, or unsubscribe.</p>
+            ${ext(URLS.newsletterPrefs, "Manage preferences", "bw-btn bw-btn--secondary")}
+          </div>
         </section>
-        <aside class="card help-card" aria-labelledby="help-h">
-          ${ph("Image 16:9")}
-          <h2 id="help-h" class="t-heading">Need a hand? ${pin("05")}</h2>
-          <p class="muted" style="margin:8px 0 16px">If you've got a question about your account, an order or a subscription, or something isn't working as it should, our Customer Services team is here to help.</p>
-          ${ext(URLS.contact, "Contact Customer Services", "bw-btn bw-btn--secondary bw-btn--block")}
-        </aside>
         </div>
+        <section class="card danger-zone" aria-labelledby="del-h">
+          <div class="card__head"><div><h2 id="del-h" class="t-heading">Delete account ${pin("04")}</h2><p>Permanently delete your Warhammer account and the data linked to it. This can't be undone.</p></div></div>
+          <button class="bw-btn bw-btn--danger" data-action="delete-account">${ico("trash", "ico--sm")}Delete my account</button>
+        </section>
       </div>
       ${notes([
         ["01", "First / last name and phone are editable. Inline validation; success message on save."],
         ["02", "Email is read-only. Password change triggers an SSO email; the reset journey itself is out of scope."],
         ["03", "List with dividers, default address first and labelled. Add and edit happen in a modal so the customer stays in this section; Remove lives inside the edit modal."],
         ["04", "Destructive. Needs explicit confirmation in a modal before deletion."],
-        ["05", "Editorial: signposts Customer Services (warhammer.com/contact-us)."],
-        ["06", "Newsletter sign-up, as on the live site. Live hands off to an external email preference centre and can't show whether you're already subscribed; this shows the ideal (status shown in place)."]
+        ["05", "Subscribe hands off to the external email sign-up (new tab), as on the live site. Manage preferences links out to the preference centre (URL to be confirmed). Subscription status can't be shown here."]
       ])}`
     });
   }
@@ -514,7 +513,7 @@
           ${field("ad-postcode", "Postcode", a.postcode, { ac: "postal-code", req: true })}
           <div class="span-2"><label class="check"><input type="checkbox" id="ad-def" ${a.def ? "checked" : ""}> Make this my default address</label></div>
         </div></div>
-        <div class="modal__foot">${editing ? `<button type="button" class="bw-btn bw-btn--ghost addr-remove" data-action="remove-address" data-id="${id}">${ico("trash", "ico--sm")}Remove address</button>` : ""}<button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit">${editing ? "Save address" : "Add address"}</button></div>
+        <div class="modal__foot">${editing ? `<button type="button" class="bw-btn bw-btn--danger addr-remove" data-action="remove-address" data-id="${id}">${ico("trash", "ico--sm")}Remove address</button>` : ""}<button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit">${editing ? "Save address" : "Add address"}</button></div>
       </form>`, "lg");
   }
 
