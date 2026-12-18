@@ -587,7 +587,9 @@
     const href = owned ? `#/account/library/read/${b.id}` : (b.url || URLS.storeSearch(b.title));
     const coverTitle = b.title.replace(/^(Codex Supplement|Codex|Battletome|Order Battletome|Destruction Battletome|Chaos Battletome|Death Battletome): /, "");
     return `<a class="book ${owned ? "book--owned" : ""}" href="${href}" ${owned ? "" : 'target="_blank" rel="noopener"'}>
-      <div class="bw-ph book__cover"><span class="sys">${b.sysShort === "40k" ? "40,000" : "Age of Sigmar"}</span><span class="cv-title">${esc(coverTitle)}</span><span>Cover 3:4</span></div>
+      ${b.cover
+        ? `<div class="book__cover book__cover--img"><img src="${b.cover}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('is-broken')"><span class="cv-title">${esc(coverTitle)}</span></div>`
+        : `<div class="bw-ph book__cover"><span class="sys">${b.sysShort === "40k" ? "40,000" : "Age of Sigmar"}</span><span class="cv-title">${esc(coverTitle)}</span><span>Cover 3:4</span></div>`}
       ${owned ? `<span class="tag tag--success book__badge">${ico("check", "ico--sm")}Owned</span>` : ""}
       <div class="book__meta"><span class="t-label">${b.system} · ${b.edition}</span><strong>${esc(b.title)}</strong><small>Released ${b.year}</small>
         <span class="book__cta">${owned ? `${ico("book", "ico--sm")}Read now` : `Buy in store<span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens Warhammer store in a new tab)</span>`}</span></div>

@@ -464,3 +464,14 @@ a:not([class]):hover{text-decoration-thickness:2px}
 .proto__btn:hover .ico{transform:rotate(45deg)}
 .proto__btn .ico{transition:transform .2s ease}
 @media (prefers-reduced-motion:reduce){.proto__btn .ico{transition:none}}
+
+/* ---------- Library: live cover art (120px square thumbnails from codex-assets) ---------- */
+.book__cover--img{aspect-ratio:1/1;overflow:hidden;background:var(--wash);border:1px solid var(--line-soft)}
+.book__cover--img img{width:100%;height:100%;object-fit:cover;display:block}
+.book__cover--img .cv-title{display:none}
+.book__cover--img.is-broken img{display:none}
+.book__cover--img.is-broken{display:flex;align-items:flex-end;padding:var(--space-3)}
+.book__cover--img.is-broken .cv-title{display:block}
+.book:not(.book--owned) .book__cover--img img{filter:grayscale(1);opacity:.85;transition:filter .2s ease,opacity .2s ease}
+.book:not(.book--owned):hover .book__cover--img img{filter:none;opacity:1}
+.book--owned .book__cover--img{border-color:var(--ink)}

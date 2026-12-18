@@ -39,7 +39,7 @@ window.MW_DATA = (function () {
   // The live page shows no release dates, so `year` comes from the store URL
   // (falling back to the previous item's year) and `rank` keeps the live order.
   let lastYear = "2026";
-  const BOOKS = (window.MW_LIBRARY_RAW || []).map(([eyebrow, title, url], i) => {
+  const BOOKS = (window.MW_LIBRARY_RAW || []).map(([eyebrow, title, url, cover], i) => {
     const is40k = /40,000/.test(eyebrow);
     const ed = (eyebrow.match(/-\s*(\d+\w*)\s+EDITION/i) || [])[1] || "";
     const edition = ed ? ed.toLowerCase() + " Edition" : "";
@@ -47,6 +47,7 @@ window.MW_DATA = (function () {
     if (y) lastYear = y;
     return {
       id: slug(title + " " + edition), title: title.trim(), url: url.trim(),
+      cover: cover ? "https://codex-assets.warhammer40000.com/" + cover : "",
       system: is40k ? S40 : SAOS, sysShort: is40k ? "40k" : "aos",
       edition, year: y || lastYear, rank: i
     };
