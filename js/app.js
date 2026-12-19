@@ -34,6 +34,7 @@
     provider: "web",         // web | apple | google
     newsletter: false,
     rewardChoice: null,
+    rewards: "eligible",     // eligible | notyet
     rewardPromptOff: false,
     locale: "en_GB",
     notes: false,
@@ -834,7 +835,7 @@
               <dt>Price</dt><dd>${plan.price} · ${plan.billed.toLowerCase()}</dd>
               ${statusRow}
               <dt>Billed through</dt><dd class="row" style="gap:8px">${web ? `${ico("card", "ico--sm")}Visa ending 4242` : `${ico("phoneApp", "ico--sm")}${prov.name}`}</dd>
-              ${isPlus ? `<dt>Member since</dt><dd>March 2021 · Year 6 rewards</dd>` : ""}
+              ${isPlus ? `<dt>Member since</dt><dd>${rewardsOk() ? "March 2021 · Year 6 rewards" : "April 2026 · rewards from " + REWARD_UNLOCK.date}</dd>` : ""}
             </dl>
             ${status === "cancelled" && web ? `<div class="row" style="margin-top:24px"><button class="bw-btn bw-btn--primary" data-action="resubscribe">Resubscribe</button></div>` : ""}
           </div>
@@ -854,7 +855,7 @@
       ${notes([
         ["01", "Covers every live state: plan (Warhammer+ Monthly, Annual, or Warhammer 40,000: The App), billing (web via Recurly, Apple App Store or Google Play) and status (active, cancelled, expired). Use the prototype panel to switch."],
         ["02", "Web subscribers get the full set of actions. App store subscribers can only be pointed to their device; no payment, cancel or voucher options."],
-        ["03", "Rewards: current year plus previous years. Annual subscribers confirm their miniature in a modal (live: /gift)."],
+        ["03", "Rewards: current year plus previous years. Two states, set with 'Rewards' in the prototype panel: Eligible (confirm the miniature in a modal, live: /gift) or Not yet (progress towards 12 months of continuous membership, with the date they can claim). Eligibility rule and dates are placeholders to confirm."],
         ["04", "40k App subscribers are prompted to upgrade to Warhammer+."]
       ])}</div>`
     });
@@ -866,17 +867,24 @@
     ["Year 2", ["Azrakh the Annihilator"]]
   ];
   const YEAR6_OPTIONS = ["Year 6 miniature – option A", "Year 6 miniature – option B"];
+  const rewardsOk = () => S.rewards !== "notyet";
+  const REWARD_UNLOCK = { date: "12 August 2027", done: 4, of: 12 };
   function rewardsSection(status) {
     let cta;
     if (status !== "active") cta = `<span class="tag">No longer available</span>`;
-    else if (S.plan !== "annual") cta = `<a class="tile__cta" href="${S.provider === "web" ? "#/account/subscriptions/upgrade" : URLS.plus}">Switch to annual to claim ${ico("arrowRight", "ico--sm")}</a>`;
+    else if (!rewardsOk()) cta = `
+      <div class="rw-progress" role="group" aria-label="Rewards eligibility">
+        <div class="rw-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${REWARD_UNLOCK.of}" aria-valuenow="${REWARD_UNLOCK.done}" aria-label="Months of continuous membership"><span style="width:${Math.round(REWARD_UNLOCK.done / REWARD_UNLOCK.of * 100)}%"></span></div>
+        <p><strong>${REWARD_UNLOCK.done} of ${REWARD_UNLOCK.of} months</strong> · You can claim from ${REWARD_UNLOCK.date}</p>
+      </div>
+      ${S.plan !== "annual" && S.provider === "web" ? `<a class="tile__cta" href="#/account/subscriptions/upgrade">Switch to annual to claim sooner ${ico("arrowRight", "ico--sm")}</a>` : ""}`;
     else if (S.rewardChoice) cta = `<div class="alert alert--success" style="margin-top:8px">${ico("checkCircle")}<div><strong>Selection saved</strong>${esc(S.rewardChoice)} + Warhammer Yearbook 2026</div></div><button class="bw-btn bw-btn--ghost bw-btn--sm" style="align-self:flex-start" data-action="open-gift">Change selection</button>`;
     else cta = `<button class="bw-btn bw-btn--primary bw-btn--sm" style="align-self:flex-start;margin-top:8px" data-action="open-gift">Confirm your selection</button>`;
     return `
       <section aria-labelledby="rw-h" id="rewards">
-        <div class="sec-head"><div><h2 id="rw-h" class="t-heading">Subscriber rewards ${pin("03")}</h2><p>${S.plan === "annual" ? "Annual subscribers get the Warhammer Yearbook and a choice of subscriber-only miniature each year." : "Annual subscribers can order one subscriber-only miniature and the Yearbook each year."}</p></div></div>
+        <div class="sec-head"><div><h2 id="rw-h" class="t-heading">Subscriber rewards ${pin("03")}</h2><p>${status === "active" && !rewardsOk() ? "Rewards unlock after 12 months of continuous membership. We'll let you know when yours are ready to claim." : "Each year of membership you get the Warhammer Yearbook and a choice of subscriber-only miniature."}</p></div></div>
         <div class="grid grid-3">
-          <div class="tile"><div class="tile__img tile__img--product"><img src="assets/rewards-year6.webp" alt="Year 6 rewards: two subscriber-only miniatures and the Warhammer Yearbook 2026" loading="lazy"></div><div class="tile__body"><span class="tag tag--accent" style="align-self:flex-start">Year 6 · Free</span><h3 class="t-heading">Year 6 Subscriber Rewards</h3><p>Warhammer Yearbook 2026 plus your choice of subscriber-only miniature.</p>${cta}</div></div>
+          <div class="tile"><div class="tile__img tile__img--product"><img src="assets/rewards-year6.webp" alt="Year 6 rewards: two subscriber-only miniatures and the Warhammer Yearbook 2026" loading="lazy"></div><div class="tile__body"><span class="tag ${status === "active" && !rewardsOk() ? "" : "tag--accent"}" style="align-self:flex-start">${status === "active" && !rewardsOk() ? "Year 6 · Not yet available" : "Year 6 · Free"}</span><h3 class="t-heading">Year 6 Subscriber Rewards</h3><p>Warhammer Yearbook 2026 plus your choice of subscriber-only miniature.</p>${cta}</div></div>
         </div>
         <details class="card" style="margin-top:16px"><summary class="t-heading" style="cursor:pointer">Previous years' rewards</summary>
           <table class="table" style="margin-top:12px"><thead><tr><th scope="col">Year</th><th scope="col">Rewards</th><th scope="col" class="num">Status</th></tr></thead>
@@ -885,10 +893,10 @@
       </section>`;
   }
   function giftModal() {
-    if (S.plan !== "annual" || subStatus() !== "active") {
+    if (!rewardsOk() || subStatus() !== "active") {
       openModal(`
-        <div class="modal__head"><h2 class="t-title" id="m-title">Claim your subscriber rewards</h2><button class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
-        <div class="modal__body"><p>Subscriber-only miniatures and the Warhammer Yearbook are part of the annual Warhammer+ subscription. Switch to annual and, once you reach your eligibility date, you can choose your miniature here.</p></div>
+        <div class="modal__head"><h2 class="t-title" id="m-title">Your rewards aren't ready yet</h2><button class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+        <div class="modal__body"><p>Subscriber-only miniatures and the Warhammer Yearbook unlock after 12 months of continuous membership. You can claim yours from ${REWARD_UNLOCK.date}.</p></div>
         <div class="modal__foot"><button class="bw-btn bw-btn--outline" data-action="close-modal">Not right now</button>${S.provider === "web" ? `<a class="bw-btn bw-btn--primary" href="#/account/subscriptions/upgrade">Switch to annual</a>` : ext(URLS.plus, "Find out more", "bw-btn bw-btn--primary")}</div>`, "sm");
       return;
     }
@@ -906,7 +914,7 @@
       </form>`, "lg");
   }
   function rewardPrompt() {
-    if (!S.signedIn || !hasPlus() || subStatus() !== "active" || S.rewardChoice || S.rewardPromptOff) return "";
+    if (!S.signedIn || !hasPlus() || subStatus() !== "active" || !rewardsOk() || S.rewardChoice || S.rewardPromptOff) return "";
     return `<aside class="reward-prompt" aria-label="Subscriber rewards">
       ${ph("Image")}
       <div><strong class="t-heading" style="display:block">Claim your subscriber rewards</strong>
@@ -1171,6 +1179,7 @@
         <div class="proto__row"><span>Warhammer+</span>${seg("subscribed", [[true, "Subscriber"], [false, "None"]])}</div>
         <div class="proto__row"><span>Plan</span>${seg("plan", [["monthly", "Monthly"], ["annual", "Annual"], ["app40k", "40k App"]])}</div>
         <div class="proto__row"><span>Billing</span>${seg("provider", [["web", "Web"], ["apple", "Apple"], ["google", "Google"]])}</div>
+        <div class="proto__row"><span>Rewards</span>${seg("rewards", [["eligible", "Eligible"], ["notyet", "Not yet"]])}</div>
         <div class="proto__row"><span>Status</span>${seg("status", [["active", "Active"], ["cancelled", "Cancelled"], ["lapsed", "Expired"]])}</div>
         <div class="proto__row"><span>Library</span>${seg("library", [["books", "Has books"], ["empty", "Empty"]])}</div>
         <div class="proto__row"><span>Team notes</span>${seg("notes", [[true, "Show"], [false, "Hide"]])}</div>

@@ -637,3 +637,9 @@ form[data-form=personal] .fields{grid-template-columns:minmax(0,440px)}
 /* Product image in a tile (e.g. Year 6 rewards) */
 .tile__img{aspect-ratio:16/9;background:var(--wash);overflow:hidden;display:flex;align-items:center;justify-content:center}
 .tile__img--product img{height:100%;width:100%;object-fit:contain;padding:4px}
+/* Subscriber rewards: not-yet-eligible progress */
+.rw-progress{margin-top:var(--space-2)}
+.rw-progress__bar{height:6px;border-radius:999px;background:var(--wash-strong);overflow:hidden}
+.rw-progress__bar span{display:block;height:100%;background:var(--ink);border-radius:inherit}
+.rw-progress p{font-size:14px;line-height:20px;color:var(--ink-muted);margin-top:8px}
+.rw-progress p strong{color:var(--ink);font-weight:500}
