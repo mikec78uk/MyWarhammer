@@ -326,11 +326,12 @@
               ${create ? "<small>At least 8 characters, with a number and a symbol.</small>" : `<small><a href="#" data-action="tbc">Forgotten your password?</a></small>`}</div>
             ${create ? `<label class="check"><input type="checkbox" id="sso-news"> Send me the Warhammer newsletter</label>` : `<label class="check"><input type="checkbox" checked> Keep me signed in</label>`}
             <button class="bw-btn bw-btn--primary bw-btn--block" type="submit" id="sso-submit">${create ? "Create account" : "Sign in"}</button>
+            <small class="muted sso-proto-hint">Prototype: no details needed, just select ${create ? "Create account" : "Sign in"}.</small>
           </form>
           <div class="or">or</div>
           <a class="bw-btn bw-btn--outline bw-btn--block" href="#/sign-in${create ? "" : "?mode=create"}">${create ? "I already have an account" : "Create an account"}</a>
           <div class="sso__meta"><a href="#/">← Back to My Warhammer</a>${ext(URLS.privacy, "Privacy")}${ext(URLS.terms, "Terms")}</div>
-          <div class="bw-note note-inline" style="margin-top:24px"><b>S1</b><span>Replica of the Games Workshop single sign-on, shown only to place it in the flow. Owned by the SSO team: out of scope. Any email + password continues to Hub 2.</span></div>
+          <div class="bw-note note-inline" style="margin-top:24px"><b>S1</b><span>Replica of the Games Workshop single sign-on, shown only to place it in the flow. Owned by the SSO team: out of scope. No details needed: Sign in continues straight to Hub 2. Account pages in the prototype panel's Jump to list open without signing in.</span></div>
         </div>
       </div>
     </main>`;
@@ -1194,7 +1195,8 @@
   }
   function render() {
     const { path, q } = parse(); navScrim(false);
-    if (path.startsWith("account") && !S.signedIn) { location.replace("#/sign-in?next=" + encodeURIComponent(path)); return; }
+    // Prototype: account pages open directly; arriving signed out just signs the persona in.
+    if (path.startsWith("account") && !S.signedIn) { S.signedIn = true; save(); }
     if (path !== lastPath) { ui.upgradeDone = false; ui.cancelDone = false; ui.paymentDone = false; if (path !== "account/redeem") ui.redeem = null; }
     const routes = {
       "": () => S.signedIn ? hubSignedIn() : hubSignedOut(),
@@ -1330,15 +1332,11 @@
     signin(f) {
       const create = !!$("#sso-first");
       const email = $("#sso-email").value.trim(), pw = $("#sso-pw").value;
-      const problems = [];
-      if (create && (!$("#sso-first").value.trim() || !$("#sso-last").value.trim())) problems.push("Enter your first and last name.");
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.push("Enter a valid email address, like name@example.com.");
-      if (!pw) problems.push("Enter your password.");
-      if (problems.length) { $("#sso-error").hidden = false; $("#sso-error-msg").innerHTML = problems.map(esc).join("<br>"); $("#sso-error").focus && $("#sso-error").setAttribute("tabindex", "-1"); $("#sso-error").focus(); return; }
+      // Prototype: sign-in is illustrative only, so any (or no) details are accepted.
       const btn = $("#sso-submit"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Signing in…';
       setTimeout(() => {
         S.signedIn = true;
-        if (create) { S.user.first = $("#sso-first").value.trim(); S.user.last = $("#sso-last").value.trim(); S.user.email = email; S.subscribed = false; S.owned = []; }
+        if (create) { const fn = $("#sso-first").value.trim(), ln = $("#sso-last").value.trim(); if (fn) S.user.first = fn; if (ln) S.user.last = ln; if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) S.user.email = email; S.subscribed = false; S.owned = []; }
         save();
         const next = parse().q.get("next");
         flash = create ? { type: "success", title: "Welcome to Warhammer", msg: "<span>Your account has been created.</span>" } : null;
