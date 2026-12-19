@@ -17,6 +17,7 @@
     cookie: "https://www.warhammer.com/en-GB/legal/privacy-and-cookie-policy#Cookie%20Notice",
     terms: "https://www.mywarhammer.com/termsandconditions",
     plus: "https://warhammerplus.com/",
+    plusGift: "https://gifting.warhammerplus.com/",
     newsletter: "https://games-workshop.slgnt.eu/optiext/optiextension.dll?ID=PbkPioIi2OPuuZJNYIbPpPXeiNUE3YFeRk%2BgnKJ5zAj8YvRzzIHfFtC7TgGJCQRL3T2kUIo4g6QaHZRnvC&sg_lang=en&source=account",
     newsletterPrefs: "https://games-workshop.slgnt.eu/optiext/optiextension.dll?ID=PbkPioIi2OPuuZJNYIbPpPXeiNUE3YFeRk%2BgnKJ5zAj8YvRzzIHfFtC7TgGJCQRL3T2kUIo4g6QaHZRnvC&sg_lang=en&source=account", // TBC: real preference-centre page
     storeSearch: t => "https://www.warhammer.com/en-GB/plp?search=" + encodeURIComponent(t)
@@ -753,7 +754,7 @@
           <div class="card__head"><div><h2 id="ct-h" class="t-heading">What can I redeem?</h2></div></div>
           <div class="code-types">
             <div class="code-type">${ico("book")}<strong>Codexes & Battletomes</strong><p>The code inside a printed book unlocks its digital edition in My Library.</p></div>
-            <div class="code-type">${ico("ticket")}<strong>Warhammer+ gift vouchers</strong><p>Adds subscription time to your Warhammer+ account.</p></div>
+            <div class="code-type">${ico("ticket")}<strong>Warhammer+ gift vouchers</strong><p>Received Warhammer+ as a gift? Redeem your voucher here.</p><p class="code-type__link">${ext(URLS.plusGift, "Give Warhammer+ as a gift")}</p></div>
             <div class="code-type">${ico("sparkle")}<strong>Promotional codes</strong><p>Special offers and promotional items from Games Workshop.</p></div>
           </div>
           <div class="alert alert--info" style="margin-top:16px">${ico("info")}<div>Codex and Battletome codes included in Army Box Sets become redeemable when the individual book is released.</div></div>
