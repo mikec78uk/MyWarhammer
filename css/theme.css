@@ -634,3 +634,6 @@ form[data-form=personal] .fields{grid-template-columns:minmax(0,440px)}
 }
 .code-type__link{margin-top:auto;padding-top:var(--space-2);font-size:14px}
 .sso-proto-hint{display:block;text-align:center;font-size:13px}
+/* Product image in a tile (e.g. Year 6 rewards) */
+.tile__img{aspect-ratio:16/9;background:var(--wash);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.tile__img--product img{height:100%;width:100%;object-fit:contain;padding:4px}

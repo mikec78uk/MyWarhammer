@@ -876,7 +876,7 @@
       <section aria-labelledby="rw-h" id="rewards">
         <div class="sec-head"><div><h2 id="rw-h" class="t-heading">Subscriber rewards ${pin("03")}</h2><p>${S.plan === "annual" ? "Annual subscribers get the Warhammer Yearbook and a choice of subscriber-only miniature each year." : "Annual subscribers can order one subscriber-only miniature and the Yearbook each year."}</p></div></div>
         <div class="grid grid-3">
-          <div class="tile">${ph("Image 16:9 · Year 6 rewards")}<div class="tile__body"><span class="tag tag--accent" style="align-self:flex-start">Year 6 · Free</span><h3 class="t-heading">Year 6 Subscriber Rewards</h3><p>Warhammer Yearbook 2026 plus your choice of subscriber-only miniature.</p>${cta}</div></div>
+          <div class="tile"><div class="tile__img tile__img--product"><img src="assets/rewards-year6.webp" alt="Year 6 rewards: two subscriber-only miniatures and the Warhammer Yearbook 2026" loading="lazy"></div><div class="tile__body"><span class="tag tag--accent" style="align-self:flex-start">Year 6 · Free</span><h3 class="t-heading">Year 6 Subscriber Rewards</h3><p>Warhammer Yearbook 2026 plus your choice of subscriber-only miniature.</p>${cta}</div></div>
         </div>
         <details class="card" style="margin-top:16px"><summary class="t-heading" style="cursor:pointer">Previous years' rewards</summary>
           <table class="table" style="margin-top:12px"><thead><tr><th scope="col">Year</th><th scope="col">Rewards</th><th scope="col" class="num">Status</th></tr></thead>
