@@ -870,21 +870,36 @@
   const rewardsOk = () => S.rewards !== "notyet";
   const REWARD_UNLOCK = { date: "12 August 2027", done: 4, of: 12 };
   function rewardsSection(status) {
-    let cta;
-    if (status !== "active") cta = `<span class="tag">No longer available</span>`;
-    else if (!rewardsOk()) cta = `
+    const notYet = status === "active" && !rewardsOk();
+    let copy, cta;
+    if (status !== "active") {
+      copy = "Subscriber rewards are only available with an active Warhammer+ subscription.";
+      cta = `<span class="tag">No longer available</span>`;
+    } else if (notYet) {
+      copy = "Rewards unlock after 12 months of continuous membership. We'll let you know when yours are ready to claim.";
+      cta = `
       <div class="rw-progress" role="group" aria-label="Rewards eligibility">
         <div class="rw-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${REWARD_UNLOCK.of}" aria-valuenow="${REWARD_UNLOCK.done}" aria-label="Months of continuous membership"><span style="width:${Math.round(REWARD_UNLOCK.done / REWARD_UNLOCK.of * 100)}%"></span></div>
-        <p><strong>${REWARD_UNLOCK.done} of ${REWARD_UNLOCK.of} months</strong> · You can claim from ${REWARD_UNLOCK.date}</p>
+        <p>You've been a subscriber for <strong>${REWARD_UNLOCK.done} of ${REWARD_UNLOCK.of} months</strong> · You can claim from <strong>${REWARD_UNLOCK.date}</strong></p>
       </div>
-      ${S.plan !== "annual" && S.provider === "web" ? `<a class="tile__cta" href="#/account/subscriptions/upgrade">Switch to annual to claim sooner ${ico("arrowRight", "ico--sm")}</a>` : ""}`;
-    else if (S.rewardChoice) cta = `<div class="alert alert--success" style="margin-top:8px">${ico("checkCircle")}<div><strong>Selection saved</strong>${esc(S.rewardChoice)} + Warhammer Yearbook 2026</div></div><button class="bw-btn bw-btn--ghost bw-btn--sm" style="align-self:flex-start" data-action="open-gift">Change selection</button>`;
-    else cta = `<button class="bw-btn bw-btn--primary bw-btn--sm" style="align-self:flex-start;margin-top:8px" data-action="open-gift">Confirm your selection</button>`;
+      ${S.plan !== "annual" && S.provider === "web" ? `<div class="rw-early"><p>Switch to an annual Warhammer+ subscription to unlock your rewards early.</p><a class="bw-btn bw-btn--outline bw-btn--sm" href="#/account/subscriptions/upgrade">Switch to annual</a></div>` : ""}`;
+    } else if (S.rewardChoice) {
+      copy = "You've claimed this year's Warhammer+ subscriber-only rewards.";
+      cta = `<div class="alert alert--success">${ico("checkCircle")}<div><strong>Selection saved</strong>${esc(S.rewardChoice)} + Warhammer Yearbook 2026</div></div><button class="bw-btn bw-btn--outline" data-action="open-gift">Change selection</button>`;
+    } else {
+      copy = "Congratulations, you're eligible to claim this year's Warhammer+ subscriber-only rewards: the Warhammer Yearbook 2026 and your choice of miniature.";
+      cta = `<button class="bw-btn bw-btn--primary" data-action="open-gift">Claim your reward</button>`;
+    }
     return `
       <section aria-labelledby="rw-h" id="rewards">
-        <div class="sec-head"><div><h2 id="rw-h" class="t-heading">Subscriber rewards ${pin("03")}</h2><p>${status === "active" && !rewardsOk() ? "Rewards unlock after 12 months of continuous membership. We'll let you know when yours are ready to claim." : "Each year of membership you get the Warhammer Yearbook and a choice of subscriber-only miniature."}</p></div></div>
-        <div class="grid grid-3">
-          <div class="tile"><div class="tile__img tile__img--product"><img src="assets/rewards-year6.webp" alt="Year 6 rewards: two subscriber-only miniatures and the Warhammer Yearbook 2026" loading="lazy"></div><div class="tile__body"><span class="tag ${status === "active" && !rewardsOk() ? "" : "tag--accent"}" style="align-self:flex-start">${status === "active" && !rewardsOk() ? "Year 6 · Not yet available" : "Year 6 · Free"}</span><h3 class="t-heading">Year 6 Subscriber Rewards</h3><p>Warhammer Yearbook 2026 plus your choice of subscriber-only miniature.</p>${cta}</div></div>
+        <div class="rw-hero">
+          <div class="rw-hero__img"><img src="assets/rewards-year6.webp" alt="Year 6 rewards: two subscriber-only miniatures and the Warhammer Yearbook 2026" loading="lazy"></div>
+          <div class="rw-hero__body">
+            <p class="rw-hero__eyebrow">Year 6${notYet ? " · Not yet available" : ""}</p>
+            <h2 id="rw-h" class="rw-hero__title">Subscriber rewards ${pin("03")}</h2>
+            <p class="rw-hero__copy">${copy}</p>
+            <div class="rw-hero__cta">${cta}</div>
+          </div>
         </div>
         <details class="card" style="margin-top:16px"><summary class="t-heading" style="cursor:pointer">Previous years' rewards</summary>
           <table class="table" style="margin-top:12px"><thead><tr><th scope="col">Year</th><th scope="col">Rewards</th><th scope="col" class="num">Status</th></tr></thead>
