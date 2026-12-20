@@ -795,7 +795,7 @@
       } else {
         actions = [["phoneApp", `Find out more about ${prov.device} subscriptions`, prov.help, null, true]];
       }
-      if (isPlus && rewardsOk() && subStatus() === "active") actions.push(["gift", S.rewardChoice ? "Change your rewards selection" : "Claim your subscriber-only rewards", null, "open-gift"]);
+      if (isPlus && rewardsOk() && subStatus() === "active" && !S.rewardChoice) actions.push(["gift", "Claim your subscriber-only rewards", null, "open-gift"]);
     }
     const actionHtml = ([i, l, h, a, x]) => x ? `<a class="menu-item" href="${h}" target="_blank" rel="noopener">${ico(i)}<span>${l}</span><span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens in a new tab)</span></a>`
       : h ? `<a class="menu-item" href="${h}">${ico(i)}<span>${l}</span></a>` : `<button class="menu-item" data-action="${a}">${ico(i)}<span>${l}</span></button>`;
@@ -855,7 +855,7 @@
       ${notes([
         ["01", "Covers every live state: plan (Warhammer+ Monthly, Annual, or Warhammer 40,000: The App), billing (web via Recurly, Apple App Store or Google Play) and status (active, cancelled, expired). Use the prototype panel to switch."],
         ["02", "Web subscribers get the full set of actions. App store subscribers can only be pointed to their device; no payment, cancel or voucher options."],
-        ["03", "Rewards: current year plus previous years. Three states, set with 'Rewards' in the prototype panel: Not yet (progress towards 12 months of continuous membership, with the date they can claim; monthly web subscribers also see a switch-to-annual panel), Eligible (claim the miniature in a modal, live: /gift) and Claimed (shows the selection, which can still be changed). Eligibility rule and dates are placeholders to confirm."],
+        ["03", "Rewards: current year plus previous years. Three states, set with 'Rewards' in the prototype panel: Not yet (progress towards 12 months of continuous membership, with the date they can claim; monthly web subscribers also see a switch-to-annual panel), Eligible (claim the miniature in a modal, live: /gift) and Claimed (shows the selection; it can't be changed once made). Eligibility rule and dates are placeholders to confirm."],
         ["04", "40k App subscribers are prompted to upgrade to Warhammer+."]
       ])}</div>`
     });
@@ -882,15 +882,14 @@
         <div class="rw-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${REWARD_UNLOCK.of}" aria-valuenow="${REWARD_UNLOCK.done}" aria-label="Months of continuous membership"><span style="width:${Math.round(REWARD_UNLOCK.done / REWARD_UNLOCK.of * 100)}%"></span></div>
         <p>You've been a subscriber for <strong>${REWARD_UNLOCK.done} of ${REWARD_UNLOCK.of} months</strong> · You can claim from <strong>${REWARD_UNLOCK.date}</strong></p>
       </div>
-      ${S.plan !== "annual" && S.provider === "web" ? `<div class="rw-early"><p>Switch to an annual Warhammer+ subscription to unlock your rewards early.</p><a class="bw-btn bw-btn--outline bw-btn--sm" href="#/account/subscriptions/upgrade">Switch to annual</a></div>` : ""}`;
+      ${S.plan !== "annual" && S.provider === "web" ? `<div class="rw-early"><p>Switch to an annual Warhammer+ subscription to unlock your rewards early.</p><a class="bw-btn bw-btn--primary" href="#/account/subscriptions/upgrade">Switch to annual</a></div>` : ""}`;
     } else if (S.rewardChoice) {
       copy = "You've claimed this year's Warhammer+ subscriber-only rewards. We'll email you when they're on their way.";
       cta = `
       <div class="rw-claimed">
         <p class="rw-claimed__h">${ico("checkCircle")} Your Year 6 rewards</p>
         <ul><li>${esc(S.rewardChoice)}</li><li>Warhammer Yearbook 2026</li></ul>
-      </div>
-      <button class="bw-btn bw-btn--outline" data-action="open-gift">Change selection</button>`;
+      </div>`;
     } else {
       copy = "Congratulations, you're eligible to claim this year's Warhammer+ subscriber-only rewards: the Warhammer Yearbook 2026 and your choice of miniature.";
       cta = `<button class="bw-btn bw-btn--primary" data-action="open-gift">Claim your reward</button>`;
@@ -913,6 +912,7 @@
       </section>`;
   }
   function giftModal() {
+    if (S.rewardChoice && rewardsOk() && subStatus() === "active") { location.hash = "#/account/subscriptions"; return; }
     if (!rewardsOk() || subStatus() !== "active") {
       openModal(`
         <div class="modal__head"><h2 class="t-title" id="m-title">Your rewards aren't ready yet</h2><button class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
