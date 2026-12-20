@@ -654,14 +654,13 @@ form[data-form=personal] .fields{grid-template-columns:minmax(0,440px)}
 .rw-hero__cta .alert{margin:0;align-self:stretch}
 .rw-hero__cta .rw-progress{margin:0;align-self:stretch}
 .rw-hero__cta .rw-progress p strong{font-weight:500;color:var(--ink)}
-.rw-early{align-self:stretch;display:flex;flex-direction:column;align-items:flex-start;gap:16px;background:var(--wash);border-radius:var(--radius-md);padding:20px 24px}
-.rw-early p{font-size:16px;line-height:24px;color:var(--ink)}
+.rw-early{font-size:16px;line-height:24px;color:var(--ink)}
+.rw-early a{font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 #rewards details.card{margin-top:var(--space-8)!important}
 @media (max-width:760px){
   .rw-hero{grid-template-columns:1fr;gap:var(--space-6)}
   .rw-hero__img{aspect-ratio:4/3}
   .rw-hero__title{font-size:26px;line-height:32px}
-  .rw-early{flex-direction:column;align-items:flex-start}
 }
 .rw-claimed{align-self:stretch;background:var(--wash);border-radius:var(--radius-md);padding:16px 20px}
 .rw-claimed__h{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--ink)}

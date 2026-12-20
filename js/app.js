@@ -882,7 +882,7 @@
         <div class="rw-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${REWARD_UNLOCK.of}" aria-valuenow="${REWARD_UNLOCK.done}" aria-label="Months of continuous membership"><span style="width:${Math.round(REWARD_UNLOCK.done / REWARD_UNLOCK.of * 100)}%"></span></div>
         <p>You've been a subscriber for <strong>${REWARD_UNLOCK.done} of ${REWARD_UNLOCK.of} months</strong> · You can claim from <strong>${REWARD_UNLOCK.date}</strong></p>
       </div>
-      ${S.plan !== "annual" && S.provider === "web" ? `<div class="rw-early"><p>Switch to an annual Warhammer+ subscription to unlock your rewards early.</p><a class="bw-btn bw-btn--primary" href="#/account/subscriptions/upgrade">Switch to annual</a></div>` : ""}`;
+      ${S.plan !== "annual" && S.provider === "web" ? `<p class="rw-early"><a href="#/account/subscriptions/upgrade">Switch to annual</a> to unlock early</p>` : ""}`;
     } else if (S.rewardChoice) {
       copy = "You've claimed this year's Warhammer+ subscriber-only rewards. We'll email you when they're on their way.";
       cta = `
