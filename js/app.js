@@ -795,7 +795,7 @@
       } else {
         actions = [["phoneApp", `Find out more about ${prov.device} subscriptions`, prov.help, null, true]];
       }
-      if (isPlus) actions.push(["gift", "Claim your subscriber-only rewards", null, "open-gift"]);
+      if (isPlus && rewardsOk() && subStatus() === "active") actions.push(["gift", S.rewardChoice ? "Change your rewards selection" : "Claim your subscriber-only rewards", null, "open-gift"]);
     }
     const actionHtml = ([i, l, h, a, x]) => x ? `<a class="menu-item" href="${h}" target="_blank" rel="noopener">${ico(i)}<span>${l}</span><span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens in a new tab)</span></a>`
       : h ? `<a class="menu-item" href="${h}">${ico(i)}<span>${l}</span></a>` : `<button class="menu-item" data-action="${a}">${ico(i)}<span>${l}</span></button>`;
@@ -855,7 +855,7 @@
       ${notes([
         ["01", "Covers every live state: plan (Warhammer+ Monthly, Annual, or Warhammer 40,000: The App), billing (web via Recurly, Apple App Store or Google Play) and status (active, cancelled, expired). Use the prototype panel to switch."],
         ["02", "Web subscribers get the full set of actions. App store subscribers can only be pointed to their device; no payment, cancel or voucher options."],
-        ["03", "Rewards: current year plus previous years. Two states, set with 'Rewards' in the prototype panel: Eligible (confirm the miniature in a modal, live: /gift) or Not yet (progress towards 12 months of continuous membership, with the date they can claim). Eligibility rule and dates are placeholders to confirm."],
+        ["03", "Rewards: current year plus previous years. Three states, set with 'Rewards' in the prototype panel: Not yet (progress towards 12 months of continuous membership, with the date they can claim; monthly web subscribers also see a switch-to-annual panel), Eligible (claim the miniature in a modal, live: /gift) and Claimed (shows the selection, which can still be changed). Eligibility rule and dates are placeholders to confirm."],
         ["04", "40k App subscribers are prompted to upgrade to Warhammer+."]
       ])}</div>`
     });
@@ -884,8 +884,13 @@
       </div>
       ${S.plan !== "annual" && S.provider === "web" ? `<div class="rw-early"><p>Switch to an annual Warhammer+ subscription to unlock your rewards early.</p><a class="bw-btn bw-btn--outline bw-btn--sm" href="#/account/subscriptions/upgrade">Switch to annual</a></div>` : ""}`;
     } else if (S.rewardChoice) {
-      copy = "You've claimed this year's Warhammer+ subscriber-only rewards.";
-      cta = `<div class="alert alert--success">${ico("checkCircle")}<div><strong>Selection saved</strong>${esc(S.rewardChoice)} + Warhammer Yearbook 2026</div></div><button class="bw-btn bw-btn--outline" data-action="open-gift">Change selection</button>`;
+      copy = "You've claimed this year's Warhammer+ subscriber-only rewards. We'll email you when they're on their way.";
+      cta = `
+      <div class="rw-claimed">
+        <p class="rw-claimed__h">${ico("checkCircle")} Your Year 6 rewards</p>
+        <ul><li>${esc(S.rewardChoice)}</li><li>Warhammer Yearbook 2026</li></ul>
+      </div>
+      <button class="bw-btn bw-btn--outline" data-action="open-gift">Change selection</button>`;
     } else {
       copy = "Congratulations, you're eligible to claim this year's Warhammer+ subscriber-only rewards: the Warhammer Yearbook 2026 and your choice of miniature.";
       cta = `<button class="bw-btn bw-btn--primary" data-action="open-gift">Claim your reward</button>`;
@@ -895,7 +900,7 @@
         <div class="rw-hero">
           <div class="rw-hero__img"><img src="assets/rewards-year6.webp" alt="Year 6 rewards: two subscriber-only miniatures and the Warhammer Yearbook 2026" loading="lazy"></div>
           <div class="rw-hero__body">
-            <p class="rw-hero__eyebrow">Year 6${notYet ? " · Not yet available" : ""}</p>
+            <p class="rw-hero__eyebrow">Year 6${notYet ? " · Not yet available" : status === "active" && S.rewardChoice ? " · Claimed" : ""}</p>
             <h2 id="rw-h" class="rw-hero__title">Subscriber rewards ${pin("03")}</h2>
             <p class="rw-hero__copy">${copy}</p>
             <div class="rw-hero__cta">${cta}</div>
@@ -1184,7 +1189,7 @@
     let p = $("#proto");
     const open = p && !$("#proto-panel").hidden;
     if (!p) { p = document.createElement("div"); p.id = "proto"; p.className = "proto"; document.body.appendChild(p); }
-    const cur = key => key === "status" ? subStatus() : key === "library" ? (S.owned.length ? "books" : "empty") : String(S[key]);
+    const cur = key => key === "status" ? subStatus() : key === "library" ? (S.owned.length ? "books" : "empty") : key === "rewards" ? (S.rewards === "notyet" ? "notyet" : S.rewardChoice ? "claimed" : "eligible") : String(S[key]);
     const seg = (key, opts) => `<span class="proto__seg">${opts.map(([v, l]) => `<button data-action="proto-set" data-key="${key}" data-v="${v}" aria-pressed="${cur(key) === String(v)}">${l}</button>`).join("")}</span>`;
     p.innerHTML = `
       <button class="proto__btn" data-action="proto-toggle" aria-expanded="${open}" aria-controls="proto-panel" aria-label="Prototype settings" title="Prototype settings">${ico("cog")}</button>
@@ -1194,7 +1199,7 @@
         <div class="proto__row"><span>Warhammer+</span>${seg("subscribed", [[true, "Subscriber"], [false, "None"]])}</div>
         <div class="proto__row"><span>Plan</span>${seg("plan", [["monthly", "Monthly"], ["annual", "Annual"], ["app40k", "40k App"]])}</div>
         <div class="proto__row"><span>Billing</span>${seg("provider", [["web", "Web"], ["apple", "Apple"], ["google", "Google"]])}</div>
-        <div class="proto__row"><span>Rewards</span>${seg("rewards", [["eligible", "Eligible"], ["notyet", "Not yet"]])}</div>
+        <div class="proto__row"><span>Rewards</span>${seg("rewards", [["notyet", "Not yet"], ["eligible", "Eligible"], ["claimed", "Claimed"]])}</div>
         <div class="proto__row"><span>Status</span>${seg("status", [["active", "Active"], ["cancelled", "Cancelled"], ["lapsed", "Expired"]])}</div>
         <div class="proto__row"><span>Library</span>${seg("library", [["books", "Has books"], ["empty", "Empty"]])}</div>
         <div class="proto__row"><span>Team notes</span>${seg("notes", [[true, "Show"], [false, "Hide"]])}</div>
@@ -1341,6 +1346,7 @@
       const k = el.dataset.key; let v = el.dataset.v;
       v = v === "true" ? true : v === "false" ? false : v;
       if (k === "status") { S.cancelled = v === "cancelled"; S.lapsed = v === "lapsed"; }
+      else if (k === "rewards") { S.rewards = v === "notyet" ? "notyet" : "eligible"; S.rewardChoice = v === "claimed" ? (S.rewardChoice || YEAR6_OPTIONS[0]) : null; }
       else if (k === "library") { S.owned = v === "empty" ? [] : DEFAULT_OWNED.slice(); Object.assign(lib, { tab: "owned", justAdded: null, sys: "all", sort: "title-asc", q: "" }); }
       else S[k] = v;
       if (k === "subscribed" && !v) { S.cancelled = false; S.lapsed = false; }
