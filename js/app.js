@@ -554,6 +554,14 @@
       ])}`
     });
   }
+  // Game counts for the tab in view (Unlocked or Available to purchase), respecting the search.
+  function libGameCounts() {
+    const q = lib.q.trim().toLowerCase();
+    const ownTab = lib.tab === "owned" && S.owned.length;
+    const pool = BOOKS.filter(b => (ownTab ? S.owned.includes(b.id) : !S.owned.includes(b.id)) && (!q || b.title.toLowerCase().includes(q)));
+    const n40 = pool.filter(b => b.system === S40).length;
+    return { all: pool.length, "40k": n40, aos: pool.length - n40 };
+  }
   function libraryResults() {
     const q = lib.q.trim().toLowerCase();
     let list = BOOKS.filter(b => (lib.sys === "all" || b.sysShort === lib.sys) && (!q || b.title.toLowerCase().includes(q)));
@@ -565,8 +573,8 @@
     const owned = list.filter(b => S.owned.includes(b.id));
     const rest = list.filter(b => !S.owned.includes(b.id));
     const live = $("#lib-live"); if (live) live.textContent = `${owned.length} owned and ${rest.length} available books match`;
-    const n40 = BOOKS.filter(b => b.system === S40).length, naos = BOOKS.length - n40;
-    const chips = [["all", "All", "All", BOOKS.length], ["40k", S40, "40,000", n40], ["aos", SAOS, "Age of Sigmar", naos]].map(([v, l, sh, c]) => `<button class="chip" data-action="lib-sys" data-v="${v}" aria-pressed="${lib.sys === v}"><span class="chip__l">${l}</span><span class="chip__s">${sh}</span> <span class="count">${c}</span></button>`).join("");
+    const gc = libGameCounts();
+    const chips = [["all", "All", "All", gc.all], ["40k", S40, "40,000", gc["40k"]], ["aos", SAOS, "Age of Sigmar", gc.aos]].map(([v, l, sh, c]) => `<button class="chip" data-action="lib-sys" data-v="${v}" aria-pressed="${lib.sys === v}"><span class="chip__l">${l}</span><span class="chip__s">${sh}</span> <span class="count">${c}</span></button>`).join("");
     const noneMsg = `<div class="empty">${ico("search", "ico--lg")}<h2 class="t-heading" style="margin-top:8px">No books match ${q ? `“${esc(lib.q)}”` : "these filters"}</h2><p>Try a different spelling, or clear your search and filters.</p><button class="bw-btn bw-btn--outline" data-action="lib-reset">Clear search and filters</button></div>`;
     const noneOwned = !S.owned.length;
     const isOwn = lib.tab === "owned" && !noneOwned;
@@ -614,8 +622,8 @@
   /* Mobile Filter & sort sheet */
   const SORTS = [["title-asc", "Title A–Z"], ["title-desc", "Title Z–A"], ["date-desc", "Release date: newest"], ["date-asc", "Release date: oldest"]];
   function libSheet() {
-    const n40 = BOOKS.filter(b => b.system === S40).length;
-    const games = [["all", "All games", BOOKS.length], ["40k", S40, n40], ["aos", SAOS, BOOKS.length - n40]];
+    const gc = libGameCounts();
+    const games = [["all", "All games", gc.all], ["40k", S40, gc["40k"]], ["aos", SAOS, gc.aos]];
     const radio = (name, v, label, on, count) => `<label class="fs-opt"><input type="radio" name="${name}" value="${v}" ${on ? "checked" : ""}><span>${label}</span>${count != null ? `<span class="fs-opt__n">${count}</span>` : ""}</label>`;
     openModal(`
       <form data-form="libsheet" novalidate class="fs">
