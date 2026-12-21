@@ -17,6 +17,8 @@
     cookie: "https://www.warhammer.com/en-GB/legal/privacy-and-cookie-policy#Cookie%20Notice",
     terms: "https://www.mywarhammer.com/termsandconditions",
     plus: "https://warhammerplus.com/",
+    wtv: "https://warhammertv.com/",
+    vault: "https://warhammer-vault.com/",
     plusGift: "https://gifting.warhammerplus.com/",
     newsletter: "https://games-workshop.slgnt.eu/optiext/optiextension.dll?ID=PbkPioIi2OPuuZJNYIbPpPXeiNUE3YFeRk%2BgnKJ5zAj8YvRzzIHfFtC7TgGJCQRL3T2kUIo4g6QaHZRnvC&sg_lang=en&source=account",
     newsletterPrefs: "https://games-workshop.slgnt.eu/optiext/optiextension.dll?ID=PbkPioIi2OPuuZJNYIbPpPXeiNUE3YFeRk%2BgnKJ5zAj8YvRzzIHfFtC7TgGJCQRL3T2kUIo4g6QaHZRnvC&sg_lang=en&source=account", // TBC: real preference-centre page
@@ -34,7 +36,8 @@
     provider: "web",         // web | apple | google
     newsletter: false,
     rewardChoice: null,
-    rewards: "eligible",     // eligible | notyet
+    rewards: "eligible",
+    device: "auto",          // auto | ios | android | desktop (app store badges)     // eligible | notyet
     rewardPromptOff: false,
     locale: "en_GB",
     notes: false,
@@ -54,6 +57,7 @@
   });
   let S;
   try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { S = defaults(); }
+  if (S.plan !== "monthly" && S.plan !== "annual") S.plan = "monthly"; // 40k App plan removed
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   let flash = null;          // one-off message shown on next render
@@ -78,8 +82,7 @@
   const nextBilling = () => S.plan === "annual" ? "18 December 2027" : "20 January 2027";
   const PLANS = {
     monthly: { name: "Warhammer+ Monthly", price: "£6.99 a month", billed: "Billed monthly" },
-    annual: { name: "Warhammer+ Annual", price: "£61.99 a year", billed: "Billed annually" },
-    app40k: { name: "Warhammer 40,000: The App", price: "Price TBC", billed: "Billed monthly" }
+    annual: { name: "Warhammer+ Annual", price: "£61.99 a year", billed: "Billed annually" }
   };
   const PROVIDERS = {
     web: { name: "warhammerplus.com", device: "" },
@@ -87,7 +90,7 @@
     google: { name: "Google Play", device: "Android", help: "https://support.google.com/googleplay/answer/7018481" }
   };
   const subStatus = () => S.lapsed ? "lapsed" : S.cancelled ? "cancelled" : "active";
-  const hasPlus = () => S.subscribed && !S.lapsed && S.plan !== "app40k";
+  const hasPlus = () => S.subscribed && !S.lapsed;
   // Flag emoji from the locale's region code (EU and Rest of World get their own symbols)
   const flag = code => { const r = code.split("_")[1]; if (r === "EU") return "🇪🇺"; if (r === "WW") return "🌐"; return String.fromCodePoint(...[...r].map(c => 0x1F1A5 + c.charCodeAt(0))); };
   const localeItems = () => LOCALES.map(l => `<li><button class="locale" data-action="set-locale" data-code="${l.code}" lang="${l.code.split("_")[0]}" aria-current="${l.code === S.locale}"><span class="flag" aria-hidden="true">${flag(l.code)}</span><span class="locale__name">${esc(l.region)} - ${esc(l.lang)}</span>${l.code === S.locale ? ico("check", "ico--sm") : ""}</button></li>`).join("");
@@ -779,7 +782,7 @@
   function subscriptions() {
     if (!S.subscribed) return subsSell();
     const plan = PLANS[S.plan], prov = PROVIDERS[S.provider], web = S.provider === "web";
-    const status = subStatus(), isPlus = S.plan !== "app40k";
+    const status = subStatus(), isPlus = true;
     const tag = { active: '<span class="tag tag--success">Active</span>', cancelled: '<span class="tag tag--error">Cancelled</span>', lapsed: '<span class="tag">Expired</span>' }[status];
     // [icon, label, href, action, external]
     let actions = [];
@@ -787,7 +790,7 @@
       if (web) {
         actions = [
           ["card", "Update payment information", "#/account/subscriptions/payment"],
-          ...(S.plan !== "annual" && status === "active" ? [["arrowRight", S.plan === "app40k" ? "Upgrade to Warhammer+" : "Switch to annual", "#/account/subscriptions/upgrade"]] : []),
+          ...(S.plan !== "annual" && status === "active" ? [["arrowRight", "Switch to annual", "#/account/subscriptions/upgrade"]] : []),
           ["history", "Payment history", "#/account/subscriptions/history"],
           ["ticket", "Redeem a gift voucher or promo code", null, "open-voucher"],
           ...(status === "active" ? [["close", "Cancel my subscription", "#/account/subscriptions/cancel"]] : [])
@@ -814,12 +817,6 @@
         <div><span class="tag tag--accent">Best value</span><h2 class="t-heading" style="margin-top:8px">Switch to annual: 12 months for the price of 9</h2><p class="muted t-small" style="margin-top:4px">£61.99 a year, and you'll be able to order your subscriber-only miniature.</p></div>
         <a class="bw-btn bw-btn--primary" href="#/account/subscriptions/upgrade">Switch to annual</a>
       </section>`;
-    if (status === "active" && S.plan === "app40k") upsell = `
-      <section class="card card--tint" aria-label="Upgrade to Warhammer+">
-        <div class="row row--between"><div><span class="tag tag--accent">Subscriber-only ${pin("04")}</span><h2 class="t-heading" style="margin-top:8px">Upgrade to Warhammer+ for just £6.99 per month</h2><p class="muted t-small" style="margin-top:4px">Get tons more apps and exclusive content.</p></div>
-        ${web ? `<a class="bw-btn bw-btn--primary" href="#/account/subscriptions/upgrade">Upgrade now</a>` : ext(URLS.plus, "Upgrade now", "bw-btn bw-btn--primary")}</div>
-        <ul class="checklist" style="margin-top:16px">${["Get TWO subscriber-only miniatures and the Warhammer Yearbook", "Access the full Warhammer TV lineup", "Plunder the Warhammer Vault digital archive"].map(t => `<li>${ico("check", "ico--sm")}<span>${t}</span></li>`).join("")}</ul>
-      </section>`;
 
     return accountPage({
       active: "subscriptions", crumbs: [["My Subscriptions"]], title: "My Subscriptions",
@@ -835,7 +832,7 @@
               <dt>Price</dt><dd>${plan.price} · ${plan.billed.toLowerCase()}</dd>
               ${statusRow}
               <dt>Billed through</dt><dd class="row" style="gap:8px">${web ? `${ico("card", "ico--sm")}Visa ending 4242` : `${ico("phoneApp", "ico--sm")}${prov.name}`}</dd>
-              ${isPlus ? `<dt>Member since</dt><dd>${rewardsOk() ? "March 2021 · Year 6 rewards" : "April 2026 · rewards from " + REWARD_UNLOCK.date}</dd>` : ""}
+              ${isPlus ? `<dt>Member since</dt><dd>${rewardsOk() ? "March 2021 · Year 6 rewards" : unlock().since + " · rewards from " + unlock().date}</dd>` : ""}
             </dl>
             ${status === "cancelled" && web ? `<div class="row" style="margin-top:24px"><button class="bw-btn bw-btn--primary" data-action="resubscribe">Resubscribe</button></div>` : ""}
           </div>
@@ -849,14 +846,14 @@
       ${isPlus ? rewardsSection(status) : ""}
       ${isPlus && status !== "lapsed" ? `
       <section aria-labelledby="inc-h">
-        <div class="sec-head"><h2 id="inc-h" class="t-heading">Included in your subscription</h2>${ext(URLS.plus, "Go to Warhammer+", "bw-btn bw-btn--ghost")}</div>
-        <div class="grid grid-4">${plusBenefits().map(([i, t, d]) => `<div class="benefit card"><span class="ico-box">${ico(i)}</span><h3 class="t-heading">${t}</h3><p>${d}</p></div>`).join("")}</div>
+        <div class="sec-head"><h2 id="inc-h" class="t-heading">Included in your subscription ${pin("04")}</h2>${ext(URLS.plus, "Go to Warhammer+", "bw-btn bw-btn--ghost")}</div>
+        ${includedCards()}
       </section>` : ""}
       ${notes([
-        ["01", "Covers every live state: plan (Warhammer+ Monthly, Annual, or Warhammer 40,000: The App), billing (web via Recurly, Apple App Store or Google Play) and status (active, cancelled, expired). Use the prototype panel to switch."],
+        ["01", "Covers every live state: plan (Warhammer+ Monthly or Annual), billing (web via Recurly, Apple App Store or Google Play) and status (active, cancelled, expired). Use the prototype panel to switch."],
         ["02", "Web subscribers get the full set of actions. App store subscribers can only be pointed to their device; no payment, cancel or voucher options."],
-        ["03", "Rewards: current year plus previous years. Three states, set with 'Rewards' in the prototype panel: Not yet (progress towards 12 months of continuous membership, with the date they can claim; monthly web subscribers also see a switch-to-annual panel), Eligible (claim the miniature in a modal, live: /gift) and Claimed (shows the selection; it can't be changed once made). Eligibility rule and dates are placeholders to confirm."],
-        ["04", "40k App subscribers are prompted to upgrade to Warhammer+."]
+        ["04", "Included in your subscription: Warhammer TV and the Vault link out. App cards show store badges: on desktop each badge opens an overlay with a QR code for that store; on mobile only the store for the phone's operating system is shown and links straight to the store listing, which offers Open if the app is already installed. Use 'Device' in the prototype panel to preview iPhone or Android. QR images are generated by api.qrserver.com for the prototype."],
+        ["03", "Rewards: current year plus previous years. Three states, set with 'Rewards' in the prototype panel: Not yet (monthly: progress towards 12 consecutive months, with a switch-to-annual link for web subscribers; annual: claimable 28 days after subscribing), Eligible (claim the miniature in a modal, live: /gift) and Claimed (shows the selection; it can't be changed once made). Eligibility rule and dates are placeholders to confirm."]
       ])}</div>`
     });
   }
@@ -868,7 +865,45 @@
   ];
   const YEAR6_OPTIONS = ["Year 6 miniature – option A", "Year 6 miniature – option B"];
   const rewardsOk = () => S.rewards !== "notyet";
-  const REWARD_UNLOCK = { date: "12 August 2027", done: 4, of: 12 };
+  // Placeholder dates. Monthly: 12 consecutive months. Annual: 28 days after subscribing.
+  const UNLOCKS = {
+    monthly: { done: 4, of: 12, unit: "consecutive months", date: "12 August 2027", since: "August 2026", rule: "Rewards unlock after 12 consecutive months of membership. We'll let you know when yours are ready to claim." },
+    annual: { done: 10, of: 28, unit: "days", date: "8 January 2027", since: "December 2026", rule: "As an annual subscriber, you can claim your chosen miniature 28 days after subscribing. We'll let you know when it's ready." }
+  };
+  const unlock = () => UNLOCKS[S.plan] || UNLOCKS.monthly;
+  const APPS = {
+    w40k: { name: "Warhammer 40,000: The App", ios: "https://apps.apple.com/us/app/warhammer-40-000-the-app/id6443503982", android: "https://play.google.com/store/apps/details?id=com.gamesworkshop.w40k&hl=en_GB" },
+    aos: { name: "Warhammer Age of Sigmar: The App", ios: "https://apps.apple.com/us/app/warhammer-age-of-sigmar/id6467856784", android: "https://play.google.com/store/apps/details?id=com.gamesworkshop.aos4&hl=en_GB" }
+  };
+  const STORES = { ios: { name: "App Store", the: "the App Store", pre: "Download on the", phone: "iPhone" }, android: { name: "Google Play", the: "Google Play", pre: "Get it on", phone: "Android phone" } };
+  const APPLE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>';
+  const PLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#00d7fe" d="M3.6 1.6 13.5 12 3.6 22.4c-.37-.2-.6-.6-.6-1.1V2.7c0-.5.23-.9.6-1.1z"/><path fill="#ffce00" d="m16.9 8.6 3.6 2.1c.9.5.9 2.1 0 2.6l-3.6 2.1L13.5 12z"/><path fill="#ff3a44" d="M13.5 12 3.6 22.4c.3.15.7.15 1.1-.05l12.2-6.95z"/><path fill="#00f076" d="M3.6 1.6c.3-.15.7-.15 1.1.05l12.2 6.95L13.5 12z"/></svg>';
+  const device = () => S.device === "ios" || S.device === "android" || S.device === "desktop" ? S.device : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "ios" : /Android/i.test(navigator.userAgent) ? "android" : "desktop";
+  const badgeInner = st => `${st === "ios" ? APPLE_SVG : PLAY_SVG}<span><small>${STORES[st].pre}</small><strong>${STORES[st].name}</strong></span>`;
+  function storeBadges(appId) {
+    const app = APPS[appId], d = device();
+    if (d === "desktop") return `<div class="store-badges">${["ios", "android"].map(st => `<button type="button" class="store-badge" data-action="app-qr" data-app="${appId}" data-store="${st}" aria-label="${STORES[st].name}: get ${esc(app.name)}" aria-haspopup="dialog">${badgeInner(st)}</button>`).join("")}</div>`;
+    return `<div class="store-badges"><a class="store-badge" href="${app[d]}" target="_blank" rel="noopener" aria-label="${STORES[d].name}: get ${esc(app.name)} (opens the store)">${badgeInner(d)}</a></div>`;
+  }
+  function includedCards() {
+    const cards = [
+      { tag: "Included with Warhammer+", t: "Warhammer TV", d: "An ever-growing collection of original Warhammer series and cinematic animated shows.", act: ext(URLS.wtv, `Watch Warhammer TV`, "inc-card__link") },
+      { tag: "Included with Warhammer+", t: "Warhammer Vault", d: "An archive of digital lore, out-of-print campaign books and over 500 issues of White Dwarf.", act: ext(URLS.vault, `Enter the Vault`, "inc-card__link") },
+      { tag: "Full access included with Warhammer+", t: "Warhammer 40,000: The App", d: "Use Battle Forge to build armies for the latest edition and access the core rules in the palm of your hand.", act: storeBadges("w40k") },
+      { tag: "Full access included with Warhammer+", t: "Warhammer Age of Sigmar: The App", d: "Build armies with Storm Forge, explore a huge archive and unlock extra rules and warscrolls with Battletome codes.", act: storeBadges("aos") }
+    ];
+    return `<div class="inc-grid">${cards.map(c => `<article class="inc-card"><p class="inc-card__tag">${c.tag}</p><h3 class="inc-card__title">${c.t}</h3><p class="inc-card__desc">${c.d}</p><div class="inc-card__act">${c.act}</div></article>`).join("")}</div>`;
+  }
+  function appQrModal(appId, st) {
+    const app = APPS[appId], store = STORES[st], url = app[st];
+    openModal(`
+      <div class="modal__head"><h2 class="t-title" id="m-title">Get ${esc(app.name)}</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+      <div class="modal__body qr-modal">
+        <img class="qr-modal__code" src="https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=0&data=${encodeURIComponent(url)}" width="220" height="220" alt="QR code linking to ${esc(app.name)} on ${store.name}">
+        <p>Scan with your ${store.phone}'s camera to open ${esc(app.name)} on ${store.the}.</p>
+        <p class="t-small muted">${ext(url, `Or view it on ${store.the}`)}</p>
+      </div>`, "sm");
+  }
   function rewardsSection(status) {
     const notYet = status === "active" && !rewardsOk();
     let copy, cta;
@@ -876,11 +911,12 @@
       copy = "Subscriber rewards are only available with an active Warhammer+ subscription.";
       cta = `<span class="tag">No longer available</span>`;
     } else if (notYet) {
-      copy = "Rewards unlock after 12 months of continuous membership. We'll let you know when yours are ready to claim.";
+      const u = unlock();
+      copy = u.rule;
       cta = `
       <div class="rw-progress" role="group" aria-label="Rewards eligibility">
-        <div class="rw-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${REWARD_UNLOCK.of}" aria-valuenow="${REWARD_UNLOCK.done}" aria-label="Months of continuous membership"><span style="width:${Math.round(REWARD_UNLOCK.done / REWARD_UNLOCK.of * 100)}%"></span></div>
-        <p>You've been a subscriber for <strong>${REWARD_UNLOCK.done} of ${REWARD_UNLOCK.of} months</strong> · You can claim from <strong>${REWARD_UNLOCK.date}</strong></p>
+        <div class="rw-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${u.of}" aria-valuenow="${u.done}" aria-label="${S.plan === "annual" ? "Days since subscribing" : "Consecutive months of membership"}"><span style="width:${Math.round(u.done / u.of * 100)}%"></span></div>
+        <p>You've been a subscriber for <strong>${u.done} of ${u.of} ${u.unit}</strong> · You can claim from <strong>${u.date}</strong></p>
       </div>
       ${S.plan !== "annual" && S.provider === "web" ? `<p class="rw-early"><a href="#/account/subscriptions/upgrade">Switch to annual</a> to unlock early</p>` : ""}`;
     } else if (S.rewardChoice) {
@@ -916,7 +952,7 @@
     if (!rewardsOk() || subStatus() !== "active") {
       openModal(`
         <div class="modal__head"><h2 class="t-title" id="m-title">Your rewards aren't ready yet</h2><button class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
-        <div class="modal__body"><p>Subscriber-only miniatures and the Warhammer Yearbook unlock after 12 months of continuous membership. You can claim yours from ${REWARD_UNLOCK.date}.</p></div>
+        <div class="modal__body"><p>${S.plan === "annual" ? "As an annual subscriber, you can claim your chosen miniature 28 days after subscribing." : "Subscriber-only miniatures and the Warhammer Yearbook unlock after 12 consecutive months of membership."} You can claim yours from ${unlock().date}.</p></div>
         <div class="modal__foot"><button class="bw-btn bw-btn--outline" data-action="close-modal">Not right now</button>${S.provider === "web" ? `<a class="bw-btn bw-btn--primary" href="#/account/subscriptions/upgrade">Switch to annual</a>` : ext(URLS.plus, "Find out more", "bw-btn bw-btn--primary")}</div>`, "sm");
       return;
     }
@@ -1054,7 +1090,7 @@
       intro: "12 months for the price of 9, plus your choice of subscriber-only miniature.",
       body: `<form data-form="upgrade" class="stack-lg" style="max-width:820px" novalidate>
         <section class="card"><div class="compare">
-          <div class="row">${ph(S.plan === "app40k" ? "APP" : "WH+")}<div><p class="t-label faint">Current</p><strong>${PLANS[S.plan].name}</strong><p class="t-small muted">${PLANS[S.plan].price}</p></div></div>
+          <div class="row">${ph("WH+")}<div><p class="t-label faint">Current</p><strong>${PLANS[S.plan].name}</strong><p class="t-small muted">${PLANS[S.plan].price}</p></div></div>
           ${ico("arrowRight")}
           <div class="row">${ph("WH+")}<div><p class="t-label faint">New</p><strong>Warhammer+ Annual</strong><p class="t-small muted">£61.99 a year</p></div></div>
         </div></section>
@@ -1197,11 +1233,12 @@
         <h3>State</h3>
         <div class="proto__row"><span>Customer</span>${seg("signedIn", [[false, "Signed out"], [true, "Signed in"]])}</div>
         <div class="proto__row"><span>Warhammer+</span>${seg("subscribed", [[true, "Subscriber"], [false, "None"]])}</div>
-        <div class="proto__row"><span>Plan</span>${seg("plan", [["monthly", "Monthly"], ["annual", "Annual"], ["app40k", "40k App"]])}</div>
+        <div class="proto__row"><span>Plan</span>${seg("plan", [["monthly", "Monthly"], ["annual", "Annual"]])}</div>
         <div class="proto__row"><span>Billing</span>${seg("provider", [["web", "Web"], ["apple", "Apple"], ["google", "Google"]])}</div>
         <div class="proto__row"><span>Rewards</span>${seg("rewards", [["notyet", "Not yet"], ["eligible", "Eligible"], ["claimed", "Claimed"]])}</div>
         <div class="proto__row"><span>Status</span>${seg("status", [["active", "Active"], ["cancelled", "Cancelled"], ["lapsed", "Expired"]])}</div>
         <div class="proto__row"><span>Library</span>${seg("library", [["books", "Has books"], ["empty", "Empty"]])}</div>
+        <div class="proto__row"><span>Device</span>${seg("device", [["auto", "Auto"], ["ios", "iPhone"], ["android", "Android"], ["desktop", "Desktop"]])}</div>
         <div class="proto__row"><span>Team notes</span>${seg("notes", [[true, "Show"], [false, "Hide"]])}</div>
         <h3>Jump to</h3>
         <div class="proto__links">
@@ -1331,6 +1368,7 @@
     "redeem-another"() { ui.redeem = null; rerender(); setTimeout(() => $("#rc-code") && $("#rc-code").focus()); },
     "open-voucher"() { voucherModal(); },
     "open-gift"() { giftModal(); },
+    "app-qr"(el) { appQrModal(el.dataset.app, el.dataset.store); },
     "reward-later"() { S.rewardPromptOff = true; save(); const p = $(".reward-prompt"); p && p.remove(); },
     "newsletter"(el) { S.newsletter = el.dataset.v === "1"; save(); rerender(); toast(S.newsletter ? "You're now subscribed to the Warhammer Newsletter" : "You've unsubscribed from the Warhammer Newsletter"); },
     "confirm-cancel"() { S.cancelled = true; save(); ui.cancelDone = true; lastPath = parse().path; render(); },

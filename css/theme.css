@@ -666,3 +666,29 @@ form[data-form=personal] .fields{grid-template-columns:minmax(0,440px)}
 .rw-claimed__h{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--ink)}
 .rw-claimed__h .ico{color:var(--success, #127a3c)}
 .rw-claimed ul{margin:8px 0 0 28px;padding:0;list-style:disc;font-size:14px;line-height:22px;color:var(--ink)}
+/* ---------- Included in your subscription ---------- */
+:root{--plus-accent:#a3285d}
+.inc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.inc-card{display:flex;flex-direction:column;background:var(--wash);border-radius:var(--radius-md);padding:32px;min-height:280px}
+.inc-card__tag{font:500 14px/20px var(--font-sans);color:var(--plus-accent)}
+.inc-card__title{font:500 22px/28px var(--font-sans);color:var(--ink);margin-top:auto;padding-top:48px}
+.inc-card__desc{margin-top:8px;font-size:15px;line-height:22px;color:var(--ink-muted)}
+.inc-card__act{margin-top:20px}
+.inc-card__link{font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.store-badges{display:flex;flex-wrap:wrap;gap:12px}
+.store-badge{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 10px;border-radius:8px;background:#000;color:#fff;border:1px solid #000;text-decoration:none;cursor:pointer;font-family:var(--font-sans)}
+.store-badge:hover{background:#222}
+.store-badge:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.store-badge svg{width:24px;height:24px;flex-shrink:0}
+.store-badge span{display:flex;flex-direction:column;align-items:flex-start;line-height:1}
+.store-badge small{font-size:10px;letter-spacing:.02em}
+.store-badge strong{font-size:17px;font-weight:600;margin-top:2px}
+.qr-modal{text-align:center}
+.qr-modal__code{display:block;margin:0 auto 20px;width:220px;height:220px;background:var(--wash);image-rendering:pixelated}
+.qr-modal p{max-width:340px;margin:0 auto}
+.qr-modal p + p{margin-top:12px}
+@media (max-width:640px){
+  .inc-grid{grid-template-columns:1fr}
+  .inc-card{padding:24px;min-height:0}
+  .inc-card__title{padding-top:32px;font-size:20px;line-height:26px}
+}
