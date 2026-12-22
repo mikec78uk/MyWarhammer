@@ -833,7 +833,6 @@
       } else {
         actions = [["phoneApp", `Find out more about ${prov.device} subscriptions`, prov.help, null, true]];
       }
-      if (isPlus && rewardsOk() && subStatus() === "active" && !S.rewardChoice) actions.push(["gift", "Claim your subscriber-only rewards", null, "open-gift"]);
     }
     const actionHtml = ([i, l, h, a, x]) => x ? `<a class="menu-item" href="${h}" target="_blank" rel="noopener">${ico(i)}<span>${l}</span><span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens in a new tab)</span></a>`
       : h ? `<a class="menu-item" href="${h}">${ico(i)}<span>${l}</span></a>` : `<button class="menu-item" data-action="${a}">${ico(i)}<span>${l}</span></button>`;
@@ -976,7 +975,7 @@
           <div class="rw-hero__img"><img src="assets/rewards-year6.webp" alt="Year 6 rewards: two subscriber-only miniatures and the Warhammer Yearbook 2026" loading="lazy"></div>
           <div class="rw-hero__body">
             <p class="rw-hero__eyebrow">Year 6${notYet ? " · Not yet available" : status === "active" && S.rewardChoice ? " · Claimed" : ""}</p>
-            <h2 id="rw-h" class="rw-hero__title">Subscriber rewards ${pin("03")}</h2>
+            <h2 id="rw-h" class="rw-hero__title">${status === "active" && !notYet && !S.rewardChoice ? "Claim your reward" : "Subscriber rewards"} ${pin("03")}</h2>
             <p class="rw-hero__copy">${copy}</p>
             <div class="rw-hero__cta">${cta}</div>
           </div>
