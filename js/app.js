@@ -828,8 +828,7 @@
           ["card", "Update payment information", "#/account/subscriptions/payment"],
           ...(S.plan !== "annual" && status === "active" ? [["arrowRight", "Switch to annual", "#/account/subscriptions/upgrade"]] : []),
           ["history", "Payment history", "#/account/subscriptions/history"],
-          ["ticket", "Redeem a gift voucher or promo code", null, "open-voucher"],
-          ...(status === "active" ? [["close", "Cancel my subscription", "#/account/subscriptions/cancel"]] : [])
+          ["ticket", "Redeem a gift voucher or promo code", null, "open-voucher"]
         ];
       } else {
         actions = [["phoneApp", `Find out more about ${prov.device} subscriptions`, prov.help, null, true]];
@@ -884,6 +883,11 @@
       <section aria-labelledby="inc-h">
         <div class="sec-head"><h2 id="inc-h" class="t-heading">Included in your subscription ${pin("04")}</h2>${ext(URLS.plus, "Go to Warhammer+", "bw-btn bw-btn--ghost")}</div>
         ${includedCards()}
+      </section>` : ""}
+      ${status === "active" && web ? `
+      <section class="card danger-zone sub-cancel" aria-labelledby="cs-h">
+        <div class="card__head"><div><h2 id="cs-h" class="t-heading">Cancel subscription</h2><p>If you cancel, you'll keep access to Warhammer+ until ${nextBilling()} and won't be charged again.</p></div></div>
+        <a class="bw-btn bw-btn--danger" href="#/account/subscriptions/cancel">${ico("close", "ico--sm")}Cancel my subscription</a>
       </section>` : ""}
       ${notes([
         ["01", "Covers every live state: plan (Warhammer+ Monthly or Annual) and status (active, cancelled, expired). Use the prototype panel to switch."],

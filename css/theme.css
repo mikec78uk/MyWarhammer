@@ -704,3 +704,11 @@ html.is-locked{overflow:hidden}
 html.is-locked body{padding-right:var(--sbw,0px)}
 html.is-locked .gh{margin-right:calc(-1 * var(--sbw,0px));padding-right:var(--sbw,0px)}
 html.is-locked .reward-prompt{margin-right:var(--sbw,0px)}
+/* Cancel subscription: matches Delete account on My Details */
+.card.danger-zone.sub-cancel{border:1.5px solid var(--error);border-radius:var(--radius-lg);padding:var(--space-8);margin-top:var(--space-10, 40px)}
+@media (max-width:640px){.card.danger-zone.sub-cancel{padding:var(--space-6);margin-top:var(--space-8)}}
+.sub-cancel .card__head h2{font-size:24px;line-height:30px}
+@media (max-width:640px){
+  .sub-cancel .card__head h2{font-size:20px;line-height:26px}
+  .card.danger-zone.sub-cancel,.two-col--single .card.danger-zone{margin-bottom:var(--space-8)}
+}
