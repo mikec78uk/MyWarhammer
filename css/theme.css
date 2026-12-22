@@ -704,13 +704,9 @@ html.is-locked{overflow:hidden}
 html.is-locked body{padding-right:var(--sbw,0px)}
 html.is-locked .gh{margin-right:calc(-1 * var(--sbw,0px));padding-right:var(--sbw,0px)}
 html.is-locked .reward-prompt{margin-right:var(--sbw,0px)}
-/* Cancel subscription: matches Delete account on My Details */
-.card.danger-zone.sub-cancel{border:1.5px solid var(--error);border-radius:var(--radius-lg);padding:var(--space-8);margin-top:var(--space-10, 40px)}
-@media (max-width:640px){.card.danger-zone.sub-cancel{padding:var(--space-6);margin-top:var(--space-8)}}
-.sub-cancel .card__head h2{font-size:24px;line-height:30px}
+/* Space below the red Delete account box on mobile */
 @media (max-width:640px){
-  .sub-cancel .card__head h2{font-size:20px;line-height:26px}
-  .card.danger-zone.sub-cancel,.two-col--single .card.danger-zone{margin-bottom:var(--space-8)}
+  .two-col--single .card.danger-zone{margin-bottom:var(--space-8)}
 }
 /* ---------- My Subscriptions: plan summary with Manage menu ---------- */
 .plan-top__status{font:500 14px/20px var(--font-sans);color:var(--ink-muted)}
@@ -726,3 +722,9 @@ html.is-locked .reward-prompt{margin-right:var(--sbw,0px)}
 .dd--manage .menu-list + .menu-list{margin-top:8px;padding-top:8px;border-top:1px solid var(--line-soft)}
 @media (max-width:640px){.plan-top__name{font-size:30px;line-height:36px}}
 @media (prefers-reduced-motion:reduce){.plan-top__btn .ico{transition:none}}
+.plan-top{border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:32px}
+.menu-item--danger{color:var(--error)}
+.menu-sheet .menu-item{padding:14px 0;min-height:48px}
+.menu-sheet .menu-list + .menu-list{margin-top:8px;padding-top:8px;border-top:1px solid var(--line-soft)}
+.modal__body.menu-sheet{padding-bottom:max(24px, env(safe-area-inset-bottom))}
+@media (max-width:640px){.plan-top{padding:24px}}

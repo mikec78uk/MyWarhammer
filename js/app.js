@@ -243,7 +243,7 @@
   /* ---------------- Layouts ---------------- */
   const fullPage = body => `<a class="skip" href="#main">Skip to content</a>${header()}<main id="main" tabindex="-1" class="hub">${flashHtml()}${body}</main>${footer()}${rewardPrompt()}`;
 
-  function accountPage({ active, crumbs, title, intro, body }) {
+  function accountPage({ active, crumbs, title, intro, body, hideHead }) {
     const activeLabel = (NAV.find(n => n.id === active) || {}).label || "";
     const crumbHtml = `<nav aria-label="Breadcrumb"><ol class="crumbs"><li><a href="#/">My Account</a></li>${crumbs.map((c, i) => i === crumbs.length - 1 ? `<li><span aria-current="page">${c[0]}</span></li>` : `<li><a href="${c[1]}">${c[0]}</a></li>`).join("")}</ol></nav>`;
     return `<a class="skip" href="#main">Skip to content</a>${header()}
@@ -257,7 +257,7 @@
       </aside>
       <main id="main" tabindex="-1">
         ${crumbHtml}
-        <div class="page-head"><h1 class="t-title">${title}</h1>${intro ? `<p>${intro}</p>` : ""}</div>
+        ${hideHead ? `<h1 class="sr-only">${title}</h1>` : `<div class="page-head"><h1 class="t-title">${title}</h1>${intro ? `<p>${intro}</p>` : ""}</div>`}
         ${flashHtml()}
         ${body}
       </main>
@@ -677,7 +677,7 @@
         <div class="modal__head"><div><h2 class="t-title" id="m-title">Redeem a code</h2><p class="muted t-small" style="margin-top:4px">Enter the code printed in your Codex or Battletome to unlock the digital edition.</p></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
         <div class="modal__body"><div id="lr-msg"></div>
           <div class="bw-field"><label for="lr-code">Your code ${pin("05")}</label>
-            <div class="redeem-box"><input class="bw-input" id="lr-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" aria-describedby="lr-err lr-help"><button class="bw-btn bw-btn--primary" type="submit" id="lr-btn">Redeem</button></div>
+            <div class="redeem-box"><input class="bw-input" id="lr-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXXXXX" aria-describedby="lr-err lr-help"><button class="bw-btn bw-btn--primary" type="submit" id="lr-btn">Redeem</button></div>
             <small class="bw-field__error" id="lr-err" hidden></small>
             <small id="lr-help" class="demo-codes">Prototype, tap to fill: ${demoCodes("lr-code", ["CODEX2026", "BATTLETOME26"])} unlock a book · ${demoCodes("lr-code", ["USED1234", "EXPIRED01", "WHPLUSGIFT"])} show errors</small></div></div>
       </form>`);
@@ -786,7 +786,7 @@
           <form data-form="redeem" novalidate>
             ${r && !r.ok && r.title ? `<div style="margin-bottom:16px">${alertBox("error", esc(r.title), `<span>${esc(r.msg)}</span>${ctaHtml(r.cta)}`)}</div>` : ""}
             <div class="bw-field"><label for="rc-code">Your code ${pin("01")}</label>
-              <div class="redeem-box"><input class="bw-input" id="rc-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" value="${esc(r ? r.value : "")}" aria-describedby="rc-err" ${r && !r.ok ? 'aria-invalid="true"' : ""}>
+              <div class="redeem-box"><input class="bw-input" id="rc-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXXXXX" value="${esc(r ? r.value : "")}" aria-describedby="rc-err" ${r && !r.ok ? 'aria-invalid="true"' : ""}>
               <button class="bw-btn bw-btn--primary" type="submit" id="rc-btn">Redeem code</button></div>
               <small class="bw-field__error" id="rc-err" ${r && r.field ? "" : "hidden"}>${r && r.field ? ico("alert", "ico--sm") + esc(r.field) : ""}</small></div>
           </form>
@@ -825,10 +825,11 @@
     if (status !== "lapsed") groups = web ? [
       [["Update payment information", "#/account/subscriptions/payment"], ["View payment history", "#/account/subscriptions/history"]],
       [["Redeem Warhammer+ gift voucher", null, "open-voucher"]],
-      ...(S.plan !== "annual" && status === "active" ? [[["Switch to annual", "#/account/subscriptions/upgrade"]]] : [])
+      ...(S.plan !== "annual" && status === "active" ? [[["Switch to annual", "#/account/subscriptions/upgrade"]]] : []),
+      ...(status === "active" ? [[["Cancel subscription", "#/account/subscriptions/cancel", null, false, true]]] : [])
     ] : [[[`Find out more about ${prov.device} subscriptions`, prov.help, null, true]]];
-    const itemHtml = ([l, h, a, x]) => x ? `<a class="menu-item" href="${h}" target="_blank" rel="noopener"><span>${l}</span><span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens in a new tab)</span></a>`
-      : h ? `<a class="menu-item" href="${h}"><span>${l}</span></a>` : `<button class="menu-item" data-action="${a}"><span>${l}</span></button>`;
+    const itemHtml = ([l, h, a, x, danger]) => x ? `<a class="menu-item" href="${h}" target="_blank" rel="noopener"><span>${l}</span><span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens in a new tab)</span></a>`
+      : h ? `<a class="menu-item${danger ? " menu-item--danger" : ""}" href="${h}"><span>${l}</span></a>` : `<button class="menu-item" data-action="${a}"><span>${l}</span></button>`;
     const amount = plan.price.split(" ")[0];
     const summary = status === "lapsed" ? "Ended on 20 November 2026"
       : status === "cancelled" ? `Access ends on ${nextBilling()}`
@@ -847,8 +848,7 @@
       </section>`;
 
     return accountPage({
-      active: "subscriptions", crumbs: [["My Subscriptions"]], title: "My Subscriptions",
-      intro: "Manage your subscriptions, payments and subscriber rewards.",
+      active: "subscriptions", crumbs: [["My Subscriptions"]], title: "My Subscriptions", hideHead: true,
       body: `<div class="stack-lg">
       ${banner}
       <section class="plan-top" aria-labelledby="plan-h">
@@ -857,7 +857,7 @@
         <p class="plan-top__summary">${summary}</p>
         ${groups.length ? `<div class="plan-top__acts">
           <div class="plan-top__manage">
-            <button class="bw-btn bw-btn--secondary plan-top__btn" data-action="toggle-menu" data-menu="dd-manage" data-noscrim aria-expanded="false" aria-controls="dd-manage">Manage<span class="sr-only"> subscription</span>${ico("chevDown", "ico--sm")}</button>
+            <button class="bw-btn bw-btn--secondary plan-top__btn" data-action="toggle-menu" data-menu="dd-manage" data-noscrim data-sheet="Manage subscription" aria-expanded="false" aria-controls="dd-manage">Manage<span class="sr-only"> subscription</span>${ico("chevDown", "ico--sm")}</button>
             <nav class="dd dd--manage" id="dd-manage" aria-label="Manage subscription" hidden>${groups.map(g => `<ul class="menu-list">${g.map(a => `<li>${itemHtml(a)}</li>`).join("")}</ul>`).join("")}</nav>
           </div>
           ${status === "cancelled" && web ? `<button class="bw-btn bw-btn--primary" data-action="resubscribe">Resubscribe</button>` : ""}${pin("02")}
@@ -869,11 +869,6 @@
       <section aria-labelledby="inc-h">
         <div class="sec-head"><h2 id="inc-h" class="t-heading">Included in your subscription ${pin("04")}</h2>${ext(URLS.plus, "Go to Warhammer+", "bw-btn bw-btn--ghost")}</div>
         ${includedCards()}
-      </section>` : ""}
-      ${status === "active" && web ? `
-      <section class="card danger-zone sub-cancel" aria-labelledby="cs-h">
-        <div class="card__head"><div><h2 id="cs-h" class="t-heading">Cancel subscription</h2><p>If you cancel, you'll keep access to Warhammer+ until ${nextBilling()} and won't be charged again.</p></div></div>
-        <a class="bw-btn bw-btn--danger" href="#/account/subscriptions/cancel">${ico("close", "ico--sm")}Cancel my subscription</a>
       </section>` : ""}
       ${notes([
         ["01", "Covers every live state: plan (Warhammer+ Monthly or Annual) and status (active, cancelled, expired). Use the prototype panel to switch."],
@@ -1231,7 +1226,7 @@
       <form data-form="voucher" novalidate>
         <div class="modal__head"><div><h2 class="t-title" id="m-title">Redeem a gift voucher or promo code</h2><p class="muted t-small" style="margin-top:4px">We'll apply it to your Warhammer+ subscription.</p></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
         <div class="modal__body"><div id="v-msg"></div>
-          <div class="bw-field"><label for="v-code">Your code</label><div class="redeem-box"><input class="bw-input" id="v-code" autocomplete="off" placeholder="XXXX-XXXX"><button class="bw-btn bw-btn--primary" type="submit">Apply code</button></div>
+          <div class="bw-field"><label for="v-code">Your code</label><div class="redeem-box"><input class="bw-input" id="v-code" autocomplete="off" placeholder="XXXXXXXX"><button class="bw-btn bw-btn--primary" type="submit">Apply code</button></div>
           <small class="bw-field__error" id="v-err" hidden></small><small class="demo-codes">Prototype, tap to fill: ${demoCodes("v-code", ["WHPLUSGIFT", "PROMO10", "MAXED10", "ERROR500"])}</small></div></div>
       </form>`);
   }
@@ -1348,6 +1343,13 @@
   /* ---------------- Actions ---------------- */
   const actions = {
     "toggle-menu"(el) {
+      // On mobile, menus marked data-sheet open as a drawer from the bottom instead of a dropdown
+      if (el.dataset.sheet && window.matchMedia("(max-width:640px)").matches) {
+        el.focus();
+        openModal(`<div class="modal__head"><h2 class="t-title" id="m-title">${el.dataset.sheet}</h2><button class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
+          <div class="modal__body menu-sheet">${$("#" + el.dataset.menu).innerHTML}</div>`, "menu");
+        $("#modal .menu-item").focus(); return;
+      }
       const id = el.dataset.menu, d = $("#" + id), open = el.getAttribute("aria-expanded") === "true";
       closeMenus(id); el.setAttribute("aria-expanded", String(!open)); d.hidden = open;
       navScrim(!open && !("noscrim" in el.dataset));
