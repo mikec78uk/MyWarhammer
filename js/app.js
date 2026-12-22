@@ -11,6 +11,7 @@
 (function () {
   const { LOCALES, PROPERTIES, BOOKS, DEFAULT_OWNED, S40, SAOS } = window.MW_DATA;
   const URLS = {
+    reward: "https://www.warhammer.com/en-GB/shop/necrons-ctan-shard-of-the-nightbringer-2026", // illustrative product page
     orders: "https://www.warhammer.com/en-GB/orders",
     contact: "https://www.warhammer.com/en-GB/contact-us#ContactUs",
     privacy: "https://www.warhammer.com/en-GB/legal/privacy-and-cookie-policy#Privacy%20Notice",
@@ -79,7 +80,7 @@
   let flash = null;          // one-off message shown on next render
   let lastPath = null;
   const lib = { q: "", sys: "all", sort: "title-asc", tab: "owned", limit: 24, justAdded: null };
-  const ui = { upgradeDone: false, cancelDone: false, paymentDone: false, redeem: null };
+  const ui = { upgradeDone: false, cancelDone: false, redeem: null };
 
   /* ---------------- Helpers ---------------- */
   const $ = (s, r = document) => r.querySelector(s);
@@ -884,12 +885,14 @@
     ["Year 3", ["Kasrkin Sergeant Mortens", "Karlina Von Carstein"]],
     ["Year 2", ["Azrakh the Annihilator"]]
   ];
+  // Placeholder names until the Year 6 miniatures are confirmed
+  const optionText = i => `<span><strong class="r-opt">Option ${"AB"[i]}</strong>[${"AB"[i]} Model Name]</span>`;
   const YEAR6_OPTIONS = ["Year 6 miniature – option A", "Year 6 miniature – option B"];
   const rewardsOk = () => S.rewards !== "notyet";
   // Placeholder dates. Monthly: 12 consecutive months. Annual: 28 days after subscribing.
   const UNLOCKS = {
-    monthly: { done: 4, of: 12, unit: "consecutive months", date: "12 August 2027", since: "August 2026", rule: "Rewards unlock after 12 consecutive months of membership. We'll let you know when yours are ready to claim." },
-    annual: { done: 10, of: 28, unit: "days", date: "8 January 2027", since: "December 2026", rule: "As an annual subscriber, you can claim your chosen miniature 28 days after subscribing. We'll let you know when it's ready." }
+    monthly: { done: 4, of: 12, unit: "consecutive months", date: "12 August 2027", since: "August 2026", rule: "Rewards unlock after 12 consecutive months of membership. We'll email you as soon as you become eligible so you can place your order." },
+    annual: { done: 10, of: 28, unit: "days", date: "8 January 2027", since: "December 2026", rule: "As an annual subscriber, you can claim your chosen miniature 28 days after subscribing. We'll email you as soon as you become eligible so you can place your order." }
   };
   const unlock = () => UNLOCKS[S.plan] || UNLOCKS.monthly;
   const APPS = {
@@ -939,7 +942,7 @@
         <div class="rw-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${u.of}" aria-valuenow="${u.done}" aria-label="${S.plan === "annual" ? "Days since subscribing" : "Consecutive months of membership"}"><span style="width:${Math.round(u.done / u.of * 100)}%"></span></div>
         <p>You've been a subscriber for <strong>${u.done} of ${u.of} ${u.unit}</strong> · You can claim from <strong>${u.date}</strong></p>
       </div>
-      ${S.plan !== "annual" && S.provider === "web" ? `<p class="rw-early"><a href="#/account/subscriptions/upgrade">Switch to annual</a> to unlock early</p>` : ""}`;
+      ${S.plan !== "annual" && S.provider === "web" ? `<p class="rw-early"><a href="#/account/subscriptions/upgrade">Switch to annual</a> to unlock after 28 days</p>` : ""}`;
     } else if (S.rewardChoice) {
       copy = "You've claimed this year's Warhammer+ subscriber-only rewards. We'll email you when they're on their way.";
       cta = `
@@ -978,17 +981,17 @@
       return;
     }
     openModal(`
-      <form data-form="gift" novalidate>
+      <div>
         <div class="modal__head"><div><p class="t-label faint">Warhammer+ subscriber-only</p><h2 class="t-title" id="m-title" style="margin-top:4px">Claim your Year 6 rewards</h2></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
         <div class="modal__body stack">
           <p class="muted">Your rewards include the Warhammer Yearbook 2026 and one subscriber-only miniature. Choose your miniature – the other can be bought on Warhammer.com.</p>
-          <div class="reward-pick" role="radiogroup" aria-label="Subscriber-only miniature">
-            ${YEAR6_OPTIONS.map((t, i) => `<label class="reward">${ph("Image 1:1")}<div class="r-foot"><input type="radio" name="gift" value="${esc(t)}" ${(S.rewardChoice ? S.rewardChoice === t : i === 0) ? "checked" : ""}><span>${esc(t)}</span></div></label>`).join("")}
+          <div class="reward-pick reward-pick--two" role="radiogroup" aria-label="Subscriber-only miniature">
+            ${YEAR6_OPTIONS.map((t, i) => `<label class="reward">${ph("Image 1:1")}<div class="r-foot"><input type="radio" name="gift" value="${esc(t)}" ${(S.rewardChoice ? S.rewardChoice === t : i === 0) ? "checked" : ""}>${optionText(i)}</div></label>`).join("")}
           </div>
           <div class="bw-note note-inline"><b>R1</b><span>Year 6 miniature names TBC. Live journey: /gift, reached from the site-wide "Claim your subscriber rewards" prompt.</span></div>
         </div>
-        <div class="modal__foot"><button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit" id="gift-btn">Confirm your selection</button></div>
-      </form>`, "lg");
+        <div class="modal__foot reward-foot"><button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button>${ext(URLS.reward, "Redeem on Warhammer.com", "bw-btn bw-btn--primary")}</div>
+      </div>`, "lg");
   }
   function rewardPrompt() {
     if (!S.signedIn || !hasPlus() || subStatus() !== "active" || !rewardsOk() || S.rewardChoice || S.rewardPromptOff) return "";
@@ -1028,6 +1031,12 @@
       ${notes([["01", "Not subscribed. Sells the benefits; the subscribe CTA hands off to warhammerplus.com (new tab)."], ["02", "Benefit copy and pricing are placeholders. Pricing may need to be localised per region."]])}</div>`
     });
   }
+  // Back to My Subscriptions, with the confirmation at the top
+  function paymentUpdated() {
+    const msg = subStatus() === "cancelled" ? "We've saved your new payment method." : `We'll use your new payment method from your next payment on ${nextBilling()}.`;
+    flash = { type: "success", title: "Payment details updated", msg: `<span>${msg}</span>`, inline: true };
+    location.hash = "#/account/subscriptions";
+  }
   function subsPayment() {
     if (!S.subscribed) return subsSell();
     if (S.provider !== "web" || S.lapsed) return subscriptions();
@@ -1035,14 +1044,13 @@
       active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Payment details"]], title: "Payment details",
       intro: "The card or PayPal account we'll use for your Warhammer+ payments.",
       body: `<div class="stack-lg" style="max-width:760px">
-        ${ui.paymentDone ? alertBox("success", "Payment details updated", "<span>We'll use your new payment method from your next payment on " + nextBilling() + ".</span>", true) : ""}
         <section class="card"><div class="card__head"><div><h2 class="t-heading">Current payment method ${pin("01")}</h2></div></div>
           <div class="row">${ph("VISA", "width:56px;height:36px;padding:0;align-items:center;justify-content:center")}<div><strong>Visa ending 4242</strong><p class="t-small muted">Expires 08/2028</p></div></div></section>
         <section class="card"><div class="card__head"><div><h2 class="t-heading">Replace with a new card</h2><p>Your card details are handled securely by our payment provider.</p></div></div>
           <form data-form="payment" class="stack" novalidate>
             <div class="provider">${ico("lock", "ico--sm")}<span>Payment provider card fields (number · expiry · CVV)</span></div>
             <label class="check"><input type="checkbox" checked> Use my default address for billing</label>
-            <div class="row"><button class="bw-btn bw-btn--primary" type="submit">Save new card</button></div>
+            <div class="row"><button class="bw-btn bw-btn--primary" type="submit">Use this card</button></div>
           </form>
           <div class="or">or</div>
           <button class="bw-btn paypal" data-action="paypal">Pay with PayPal</button>
@@ -1119,7 +1127,7 @@
         <section class="card step"><span class="step__n">1</span><div class="step__body">
           <h2 class="t-heading">Choose your subscriber-only miniature ${pin("01")}</h2><p class="muted t-small" style="margin:4px 0 16px">You can order this once you reach your eligibility date. The other can be bought on Warhammer.com.</p>
           <div class="reward-pick" role="radiogroup" aria-label="Subscriber miniature">
-            ${YEAR6_OPTIONS.map((t, i) => `<label class="reward">${ph("Image 1:1")}<div class="r-foot"><input type="radio" name="reward" value="${i}" ${i === 0 ? "checked" : ""}><span>${t}</span></div></label>`).join("")}
+            ${YEAR6_OPTIONS.map((t, i) => `<label class="reward">${ph("Image 1:1")}<div class="r-foot"><input type="radio" name="reward" value="${i}" ${i === 0 ? "checked" : ""}>${optionText(i)}</div></label>`).join("")}
           </div></div></section>
 
         <section class="card step"><span class="step__n">2</span><div class="step__body">
@@ -1293,7 +1301,7 @@
     const { path, q } = parse(); navScrim(false);
     // Prototype: account pages open directly; arriving signed out just signs the persona in.
     if (path.startsWith("account") && !S.signedIn) { S.signedIn = true; save(); }
-    if (path !== lastPath) { ui.upgradeDone = false; ui.cancelDone = false; ui.paymentDone = false; if (path !== "account/redeem") ui.redeem = null; }
+    if (path !== lastPath) { ui.upgradeDone = false; ui.cancelDone = false; if (path !== "account/redeem") ui.redeem = null; }
     const routes = {
       "": () => S.signedIn ? hubSignedIn() : hubSignedOut(),
       "sign-in": () => signIn(q),
@@ -1410,7 +1418,7 @@
     "newsletter"(el) { S.newsletter = el.dataset.v === "1"; save(); rerender(); toast(S.newsletter ? "You're now subscribed to the Warhammer Newsletter" : "You've unsubscribed from the Warhammer Newsletter"); },
     "confirm-cancel"() { S.cancelled = true; save(); ui.cancelDone = true; lastPath = parse().path; render(); },
     "resubscribe"() { S.cancelled = false; S.lapsed = false; save(); rerender(); toast("Welcome back! Your Warhammer+ subscription will continue"); },
-    "paypal"() { ui.paymentDone = true; rerender(); },
+    "paypal"() { paymentUpdated(); },
     "apply-upgrade-code"() {
       const v = ($("#up-code").value || "").toUpperCase().replace(/[\s-]/g, ""), m = $("#up-code-msg");
       if (v === "PROMO10") { m.style.color = "var(--success)"; m.textContent = "Code applied: 10% off your next renewal."; }
@@ -1529,12 +1537,7 @@
         ui.upgradeDone = true; lastPath = parse().path; render();
       }, 1000);
     },
-    payment() { ui.paymentDone = true; rerender(); },
-    gift(f) {
-      const choice = (f.querySelector("input[name=gift]:checked") || {}).value;
-      const btn = $("#gift-btn"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Our cogitators are processing…';
-      setTimeout(() => { S.rewardChoice = choice; save(); closeModal(); rerender(); toast("Success! Your gift selection has been saved."); }, 900);
-    }
+    payment() { paymentUpdated(); }
   };
 
   /* ---------------- Event wiring ---------------- */

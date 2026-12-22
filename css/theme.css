@@ -728,3 +728,12 @@ html.is-locked .reward-prompt{margin-right:var(--sbw,0px)}
 .menu-sheet .menu-list + .menu-list{margin-top:8px;padding-top:8px;border-top:1px solid var(--line-soft)}
 .modal__body.menu-sheet{padding-bottom:max(24px, env(safe-area-inset-bottom))}
 @media (max-width:640px){.plan-top{padding:24px}}
+/* Claim window: the two miniatures fill the width on desktop */
+@media (min-width:641px){.reward-pick--two{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){
+  .reward-foot{flex-direction:column-reverse;align-items:stretch}
+  .reward-foot .bw-btn{width:100%;justify-content:center}
+}
+.reward div.r-foot{padding:16px;gap:12px;font-size:16px;line-height:24px}
+.reward .r-foot input{width:18px;height:18px;margin:3px 0 0;flex:none}
+.r-opt{display:block;font-weight:600;margin-bottom:4px}
