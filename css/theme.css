@@ -907,3 +907,6 @@ html:has(#gn:not([hidden])) .reward-prompt{display:none}
   .gh__brand{gap:8px;min-width:0}
 }
 @media (max-width:359px){.gh__in:has(.gh__signin) .gh__brand span{display:none}}
+
+/* Account links in the menu are text only */
+.gn__acct .menu-item > .ico{display:none}
