@@ -848,7 +848,7 @@
     let upsell = "";
     if (status === "active" && S.plan === "monthly" && web) upsell = `
       <section class="card card--tint row row--between" aria-label="Switch to annual">
-        <div><span class="tag tag--accent">Best value</span><h2 class="t-heading" style="margin-top:8px">Switch to annual: 12 months for the price of 9</h2><p class="muted t-small" style="margin-top:4px">£61.99 a year, and you'll be able to order your subscriber-only miniature.</p></div>
+        <div><p class="inc-card__tag">Best value</p><h2 class="t-heading" style="margin-top:4px">Switch to annual: 12 months for the price of 9</h2><p class="muted t-small" style="margin-top:4px">£61.99 a year, and you'll be able to order your subscriber-only miniature.</p></div>
         <a class="bw-btn bw-btn--primary" href="#/account/subscriptions/upgrade">Switch to annual</a>
       </section>`;
 
@@ -1039,7 +1039,7 @@
       <section aria-labelledby="pr-h"><h2 id="pr-h" class="t-heading" style="margin-bottom:16px">Choose how you pay</h2>
         <div class="grid grid-2">
           <div class="card"><p class="t-label faint">Monthly</p><p class="t-display" style="margin:8px 0">£6.99</p><p class="muted">per month. Cancel any time.</p></div>
-          <div class="card card--tint"><div class="row row--between"><p class="t-label faint">Annual</p><span class="tag tag--accent">Best value</span></div><p class="t-display" style="margin:8px 0">£61.99</p><p class="muted">per year: 12 months for the price of 9, plus subscriber-only miniatures.</p></div>
+          <div class="card card--tint"><div class="row row--between"><p class="t-label faint">Annual</p><span class="inc-card__tag">Best value</span></div><p class="t-display" style="margin:8px 0">£61.99</p><p class="muted">per year: 12 months for the price of 9, plus subscriber-only miniatures.</p></div>
         </div>
         <div class="row" style="margin-top:24px">${ext(URLS.plus, "Subscribe at Warhammer+", "bw-btn bw-btn--primary")}<span class="t-small muted">You'll be taken to warhammerplus.com to choose a plan.</span></div>
       </section>
