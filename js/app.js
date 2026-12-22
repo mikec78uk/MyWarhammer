@@ -1083,7 +1083,7 @@
       intro: "Before you go, here's what you'll lose when your current period ends.",
       body: `<div class="card" style="max-width:760px">
         <ul class="lose-list">
-          ${[["gift", "Your Year 6 subscriber rewards, including your subscriber-only miniature"], ["tv", "Warhammer TV, animated series and hobby shows"], ["archive", "The Warhammer Vault digital archive"], ["phoneApp", "Full rules in Warhammer 40,000: The App and Age of Sigmar: The App"]].map(([i, t]) => `<li>${ico(i)}<span>${t}</span></li>`).join("")}
+          ${[["gift", "Ability to claim your Year 6 subscriber rewards"], ["tv", "Access to Warhammer TV, animated series and hobby shows"], ["archive", "Access to the Warhammer Vault digital archive"], ["phoneApp", "Full rules in Warhammer 40,000: The App and Age of Sigmar: The App"]].map(([i, t]) => `<li>${ico(i)}<span>${t}</span></li>`).join("")}
         </ul>
         <div class="alert alert--info" style="margin-top:24px">${ico("info")}<div>If you cancel, you'll keep access until <strong style="display:inline">${nextBilling()}</strong> and won't be charged again.</div></div>
         <div class="card__foot" style="justify-content:space-between">
