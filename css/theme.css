@@ -831,3 +831,5 @@ form[data-form=payment] .fields,form[data-form=subscribe] .fields{max-width:440p
 /* Confirmation messages: short paragraphs */
 .success-hero p:has(+ p){margin-bottom:0}
 .success-hero p + p{margin-top:12px}
+
+@media (max-width:640px){.inc-acts .bw-btn{width:100%;justify-content:center}}

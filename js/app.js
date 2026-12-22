@@ -1083,7 +1083,7 @@
       </section>
       <section aria-labelledby="b-h"><h2 id="b-h" class="t-heading" style="margin-bottom:16px">What's included ${pin("02")}</h2>
         <div class="grid grid-3 benefits">${plusBenefits().map(([i, t, d]) => `<div class="benefit card"><span class="ico-box">${ico(i)}</span><div><h3 class="t-heading">${t}</h3><p>${d}</p></div></div>`).join("")}</div>
-        <div class="row" style="margin-top:24px">${ext(URLS.plus, "Learn more about Warhammer+", "bw-btn bw-btn--outline")}</div></section>
+        <div class="row inc-acts" style="margin-top:24px"><a class="bw-btn bw-btn--primary" href="#/account/subscriptions/subscribe">Subscribe to Warhammer+</a>${ext(URLS.plus, "Learn more about Warhammer+", "bw-btn bw-btn--outline")}</div></section>
       ${notes([["01", "Not subscribed. Sells the benefits; the subscribe CTAs go to the first-time subscribe page."], ["02", "Benefit copy and pricing are placeholders. Pricing may need to be localised per region."]])}</div>`
     });
   }
