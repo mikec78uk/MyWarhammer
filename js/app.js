@@ -324,7 +324,7 @@
     </section>
 
     <section class="wrap hub-sec" aria-labelledby="eco-h">
-      <div class="sec-head"><div><p class="t-label faint">The Warhammer ecosystem ${pin("03")}</p><h2 id="eco-h" class="t-title" style="margin-top:4px">Explore the world of Warhammer</h2><p>One sign-in works across the stores, apps, shows and stories below.</p></div></div>
+      <div class="sec-head"><div><h2 id="eco-h" class="t-title">Explore the world of Warhammer ${pin("03")}</h2><p>One sign-in works across the stores, apps, shows and stories below.</p></div></div>
       <div class="explore-page">${exploreGroups()}</div>
     </section>
 
