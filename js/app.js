@@ -18,6 +18,7 @@
     cookie: "https://www.warhammer.com/en-GB/legal/privacy-and-cookie-policy#Cookie%20Notice",
     terms: "https://www.mywarhammer.com/termsandconditions",
     plus: "https://warhammerplus.com/",
+    merch: "https://merch.warhammer.com/",
     wtv: "https://warhammertv.com/",
     vault: "https://warhammer-vault.com/",
     plusGift: "https://gifting.warhammerplus.com/",
@@ -952,12 +953,13 @@
   }
   function includedCards() {
     const cards = [
-      { tag: "Included with Warhammer+", t: "Warhammer TV", d: "An ever-growing collection of original Warhammer series and cinematic animated shows.", act: ext(URLS.wtv, `Watch Warhammer TV`, "inc-card__link") },
+      { wide: true, tag: "Included with Warhammer+", t: "Warhammer TV", d: "An ever-growing collection of original Warhammer series and cinematic animated shows.", act: ext(URLS.wtv, `Watch Warhammer TV`, "inc-card__link") },
+      { tag: "Included with Warhammer+", t: "15% off Warhammer merch", d: "Get a new 15% discount code every month to use at Merch.Warhammer.com.", act: ext(URLS.merch, `Shop Warhammer merch`, "inc-card__link") },
       { tag: "Included with Warhammer+", t: "Warhammer Vault", d: "An archive of digital lore, out-of-print campaign books and over 500 issues of White Dwarf.", act: ext(URLS.vault, `Enter the Vault`, "inc-card__link") },
       { tag: "Full access included with Warhammer+", t: "Warhammer 40,000: The App", d: "Use Battle Forge to build armies for the latest edition and access the core rules in the palm of your hand.", act: storeBadges("w40k") },
       { tag: "Full access included with Warhammer+", t: "Warhammer Age of Sigmar: The App", d: "Build armies with Storm Forge, explore a huge archive and unlock extra rules and warscrolls with Battletome codes.", act: storeBadges("aos") }
     ];
-    return `<div class="inc-grid">${cards.map(c => `<article class="inc-card"><p class="inc-card__tag">${c.tag}</p><h3 class="inc-card__title">${c.t}</h3><p class="inc-card__desc">${c.d}</p><div class="inc-card__act">${c.act}</div></article>`).join("")}</div>`;
+    return `<div class="inc-grid">${cards.map(c => `<article class="inc-card${c.wide ? " inc-card--wide" : ""}"><p class="inc-card__tag">${c.tag}</p><h3 class="inc-card__title">${c.t}</h3><p class="inc-card__desc">${c.d}</p><div class="inc-card__act">${c.act}</div></article>`).join("")}</div>`;
   }
   function appQrModal(appId, st) {
     const app = APPS[appId], store = STORES[st], url = app[st];
@@ -1304,7 +1306,6 @@
           <div class="row"><a class="bw-btn bw-btn--primary" href="#/account/subscriptions">View my subscription</a></div></div>`
       });
     }
-    const a = S.addresses.find(x => x.def) || S.addresses[0];
     return accountPage({
       active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Switch to annual"]], title: "Switch to Warhammer+ Annual",
       intro: "12 months for the price of 9, plus your choice of subscriber-only miniature.",
@@ -1328,8 +1329,7 @@
 
         <section class="card step"><span class="step__n">3</span><div class="step__body">
           <h2 class="t-heading">Billing address</h2>
-          <div class="row row--between" style="margin-top:12px;align-items:flex-start"><address style="font-style:normal;color:var(--ink-muted);font-size:14px;line-height:21px">${a ? [a.name, a.line1, a.line2, a.city, a.postcode, a.country].filter(Boolean).map(esc).join("<br>") : "No saved address"}</address>
-          <a class="bw-btn bw-btn--ghost bw-btn--sm" href="#/account/details">${a ? "Change" : "Add an address"}</a></div></div></section>
+          <div class="sub-step">${billingFields(true)}</div></div></section>
 
         <section class="card step"><span class="step__n">4</span><div class="step__body">
           <h2 class="t-heading">Summary</h2>
@@ -1730,10 +1730,15 @@
         if ($("#sub-code").getAttribute("aria-invalid") !== "true") setErr("sub-code", "Select Apply to use this code, or clear the box to continue.");
         $("#sub-code").focus(); return;
       }
-      if (!$("#up-terms").checked) { $("#up-terms-err").hidden = false; $("#up-terms").focus(); return; }
-      const code = f.dataset.code, paid = subDue("annual", code);
+      $$("[aria-invalid=true]", f).forEach(i => setErr(i.id, ""));
+      showErrors(billingErrors());
+      const terms = $("#up-terms").checked; $("#up-terms-err").hidden = terms;
+      const bad = f.querySelector("[aria-invalid=true]") || (terms ? null : $("#up-terms")); if (bad) { bad.focus(); return; }
+      const newAddr = readNewAddress(), code = f.dataset.code, paid = subDue("annual", code);
       const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Processing…';
       setTimeout(() => {
+        if (!f.isConnected) return; // customer left the page
+        if (newAddr) S.addresses.push(newAddr);
         S.plan = "annual"; S.payments.unshift({ date: "2026-12-18", desc: "Warhammer+ Annual", amount: paid, status: code === "gift" ? "Gift voucher" : "Paid" }); save();
         ui.upgradeDone = { paid, code }; lastPath = parse().path; render();
       }, 1000);

@@ -742,7 +742,7 @@ html.is-locked .reward-prompt{margin-right:var(--sbw,0px)}
 .crumbs--panel{margin-bottom:var(--space-8)}
 
 /* Payment details: card fields */
-form[data-form=payment] .fields,form[data-form=subscribe] .fields{max-width:440px}
+form[data-form=payment] .fields,form[data-form=subscribe] .fields,form[data-form=upgrade] .fields{max-width:440px}
 .pay-fields{grid-template-columns:1fr 1fr}
 .pay-num{position:relative}
 .pay-num .bw-input{padding-right:150px}
@@ -833,3 +833,6 @@ form[data-form=payment] .fields,form[data-form=subscribe] .fields{max-width:440p
 .success-hero p + p{margin-top:12px}
 
 @media (max-width:640px){.inc-acts .bw-btn{width:100%;justify-content:center}}
+
+/* Included in your subscription: Warhammer TV spans the full width, the other four sit two by two */
+.inc-card--wide{grid-column:1/-1}
