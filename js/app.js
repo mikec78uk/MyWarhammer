@@ -27,6 +27,13 @@
 
   /* ---------------- State ---------------- */
   const KEY = "mw-proto-v4";
+  // PRESENTATION AID: clicking a text field in "Add a new address" fills the form with the next of these.
+  // Set DEMO_ADDRESS_FILL to false for usability testing.
+  const DEMO_ADDRESS_FILL = true;
+  const DEMO_ADDRESSES = [
+    { name: "Alex Morgan", line1: "12 Citadel Way", line2: "", city: "Nottingham", county: "Nottinghamshire", postcode: "NG7 2WS", country: "United Kingdom" },
+    { name: "Alex Morgan", line1: "Studio 4, Foundry Lane", line2: "Holbeck", city: "Leeds", county: "West Yorkshire", postcode: "LS11 5QP", country: "United Kingdom" }
+  ];
   const defaults = () => ({
     signedIn: false,
     subscribed: true,
@@ -36,17 +43,16 @@
     provider: "web",         // web | apple | google
     newsletter: false,
     rewardChoice: null,
-    rewards: "eligible",
-    device: "auto",          // auto | ios | android | desktop (app store badges)     // eligible | notyet
+    rewards: "eligible",     // eligible | notyet
+    device: "auto",          // auto | ios | android | desktop (app store badges)
     rewardPromptOff: false,
     locale: "en_GB",
     notes: false,
     user: { first: "Alex", last: "Morgan", email: "alex.morgan@example.com", phoneCode: "+44", phone: "07700 900123" },
-    addresses: [
-      { id: 1, name: "Alex Morgan", line1: "12 Citadel Way", line2: "", city: "Nottingham", county: "Nottinghamshire", postcode: "NG7 2WS", country: "United Kingdom", def: true },
-      { id: 2, name: "Alex Morgan", line1: "Studio 4, Foundry Lane", line2: "Holbeck", city: "Leeds", county: "West Yorkshire", postcode: "LS11 5QP", country: "United Kingdom", def: false }
-    ],
-    owned: DEFAULT_OWNED.slice(),
+    addresses: [],           // none saved by default; see DEMO_ADDRESSES
+    addrDefault: "empty",
+    owned: [],               // empty library by default; "Has books" loads DEFAULT_OWNED
+    libDefault: "empty",
     cookies: { perf: true, func: true, target: false },
     payments: [
       { date: "2026-11-20", desc: "Warhammer+ Monthly", amount: 6.99, status: "Paid" },
@@ -56,7 +62,17 @@
     ]
   });
   let S;
-  try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { S = defaults(); }
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+    // One-off: browsers still holding the old, untouched "Has books" default move to the new empty default.
+    if (!saved.libDefault && saved.owned && saved.owned.slice().sort().join() === DEFAULT_OWNED.slice().sort().join()) saved.owned = [];
+    // Same for the old pair of pre-saved addresses, if they were never edited.
+    const oldAddr = DEMO_ADDRESSES.map((a, i) => [i + 1, ...Object.values(a)].join("|")).join();
+    const addrKey = l => l.map(a => [a.id, a.name, a.line1, a.line2, a.city, a.county, a.postcode, a.country].join("|")).join();
+    if (!saved.addrDefault && saved.addresses && addrKey(saved.addresses) === oldAddr) saved.addresses = [];
+    S = Object.assign(defaults(), saved);
+  } catch (e) { S = defaults(); }
+  S.provider = "web"; // only web billing is available for now; Apple/Google states are kept but hidden
   if (S.plan !== "monthly" && S.plan !== "annual") S.plan = "monthly"; // 40k App plan removed
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -322,10 +338,9 @@
         <div class="sso__body">
           <h1 class="t-title">${create ? "Create your account" : "Sign in"}</h1>
           <p>${create ? "One account for My Warhammer, Warhammer+ and the Warhammer apps." : "Use your Warhammer account to continue to My Warhammer."}</p>
-          <div class="alert alert--error" id="sso-error" hidden role="alert">${ico("alert")}<div><strong>Check your details</strong><span id="sso-error-msg"></span></div></div>
           <form class="stack" data-form="signin" novalidate>
             ${create ? `<div class="fields"><div class="bw-field"><label for="sso-first">First name</label><input class="bw-input" id="sso-first" autocomplete="given-name"></div><div class="bw-field"><label for="sso-last">Last name</label><input class="bw-input" id="sso-last" autocomplete="family-name"></div></div>` : ""}
-            <div class="bw-field"><label for="sso-email">Email address</label><input class="bw-input" id="sso-email" type="email" autocomplete="username" placeholder="name@example.com" value="${create ? "" : esc(S.user.email)}"></div>
+            <div class="bw-field"><label for="sso-email">Email address</label><input class="bw-input" id="sso-email" type="email" autocomplete="username" placeholder="name@example.com"></div>
             <div class="bw-field"><label for="sso-pw">Password</label><div class="pw-wrap"><input class="bw-input" id="sso-pw" type="password" autocomplete="${create ? "new-password" : "current-password"}"><button type="button" class="bw-btn bw-btn--ghost bw-btn--sm" data-action="toggle-pw">Show</button></div>
               ${create ? "<small>At least 8 characters, with a number and a symbol.</small>" : `<small><a href="#" data-action="tbc">Forgotten your password?</a></small>`}</div>
             ${create ? `<label class="check"><input type="checkbox" id="sso-news"> Send me the Warhammer newsletter</label>` : `<label class="check"><input type="checkbox" checked> Keep me signed in</label>`}
@@ -495,7 +510,7 @@
       ${notes([
         ["01", "First / last name and phone are editable. Inline validation; success message on save."],
         ["02", "Email is read-only. Password change triggers an SSO email; the reset journey itself is out of scope."],
-        ["03", "List with dividers, default address first and labelled. Add and edit happen in a modal so the customer stays in this section; Remove lives inside the edit modal."],
+        ["03", "List with dividers, default address first and labelled. Add and edit happen in a modal so the customer stays in this section; Edit, Remove and Make default are on each row. Starts with none saved. For presentations only: clicking a text field in Add a new address fills in a sample address, for the first two addresses. To be switched off for usability testing (DEMO_ADDRESS_FILL in app.js)."],
         ["04", "Destructive. Needs explicit confirmation in a modal before deletion."],
         ["05", "Subscribe hands off to the external email sign-up (new tab), as on the live site. Manage preferences links out to the preference centre (URL to be confirmed). Subscription status can't be shown here."]
       ])}`
@@ -510,6 +525,7 @@
   function addressModal(id) {
     const a = S.addresses.find(x => x.id === id) || { name: S.user.first + " " + S.user.last, country: "United Kingdom", def: S.addresses.length === 0 };
     const editing = !!id;
+    const only = !S.addresses.some(x => x.id !== id); // the only address is always the default
     openModal(`
       <form data-form="address" data-id="${id || ""}" novalidate>
         <div class="modal__head"><div><h2 class="t-title" id="m-title">${editing ? "Edit address" : "Add a new address"}</h2></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
@@ -521,10 +537,22 @@
           ${field("ad-city", "Town / city", a.city, { ac: "address-level2", req: true })}
           ${field("ad-county", "County", a.county, { ac: "address-level1", opt: true })}
           ${field("ad-postcode", "Postcode", a.postcode, { ac: "postal-code", req: true })}
-          <div class="span-2"><label class="check"><input type="checkbox" id="ad-def" ${a.def ? "checked" : ""}> Make this my default address</label></div>
+          <div class="span-2"><label class="check${only ? " check--locked" : ""}"><input type="checkbox" id="ad-def" ${only ? 'checked disabled aria-describedby="ad-def-hint"' : a.def ? "checked" : ""}> Make this my default address</label>${only ? '<p class="check-hint" id="ad-def-hint">Your only address is always your default.</p>' : ""}</div>
         </div></div>
         <div class="modal__foot">${editing ? `<button type="button" class="bw-btn bw-btn--danger addr-remove" data-action="remove-address" data-id="${id}">${ico("trash", "ico--sm")}Remove address</button>` : ""}<button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit">${editing ? "Save address" : "Add address"}</button></div>
       </form>`, "lg");
+  }
+
+  // Presentation aid (see DEMO_ADDRESS_FILL): fill once per form, and never over anything already typed.
+  function demoFillAddress(form) {
+    const next = DEMO_ADDRESSES.find(d => !S.addresses.some(a => a.line1 === d.line1 && a.postcode === d.postcode));
+    const ids = ["line1", "line2", "city", "county", "postcode"];
+    if (!DEMO_ADDRESS_FILL || !next || form.dataset.id || form.dataset.filled || ids.some(k => $("#ad-" + k).value.trim())) return;
+    form.dataset.filled = "1";
+    ids.forEach(k => { $("#ad-" + k).value = next[k]; });
+    if (!$("#ad-name").value.trim()) $("#ad-name").value = next.name;
+    $("#ad-country").value = next.country;
+    ["ad-name", "ad-line1", "ad-city", "ad-postcode"].forEach(id => setErr(id, ""));
   }
 
   /* =======================================================================
@@ -858,8 +886,8 @@
         ${includedCards()}
       </section>` : ""}
       ${notes([
-        ["01", "Covers every live state: plan (Warhammer+ Monthly or Annual), billing (web via Recurly, Apple App Store or Google Play) and status (active, cancelled, expired). Use the prototype panel to switch."],
-        ["02", "Web subscribers get the full set of actions. App store subscribers can only be pointed to their device; no payment, cancel or voucher options."],
+        ["01", "Covers every live state: plan (Warhammer+ Monthly or Annual) and status (active, cancelled, expired). Use the prototype panel to switch."],
+        ["02", "Web billing (via Recurly) only for now. Apple App Store and Google Play billing are hidden from the prototype."],
         ["04", "Included in your subscription: Warhammer TV and the Vault link out. App cards show store badges: on desktop each badge opens an overlay with a QR code for that store; on mobile only the store for the phone's operating system is shown and links straight to the store listing, which offers Open if the app is already installed. Use 'Device' in the prototype panel to preview iPhone or Android. QR images are generated by api.qrserver.com for the prototype."],
         ["03", "Rewards: current year plus previous years. Three states, set with 'Rewards' in the prototype panel: Not yet (monthly: progress towards 12 consecutive months, with a switch-to-annual link for web subscribers; annual: claimable 28 days after subscribing), Eligible (claim the miniature in a modal, live: /gift) and Claimed (shows the selection; it can't be changed once made). Eligibility rule and dates are placeholders to confirm."]
       ])}</div>`
@@ -1112,7 +1140,7 @@
         <section class="card step"><span class="step__n">2</span><div class="step__body">
           <h2 class="t-heading">Billing address</h2>
           <div class="row row--between" style="margin-top:12px;align-items:flex-start"><address style="font-style:normal;color:var(--ink-muted);font-size:14px;line-height:21px">${a ? [a.name, a.line1, a.line2, a.city, a.postcode, a.country].filter(Boolean).map(esc).join("<br>") : "No saved address"}</address>
-          <a class="bw-btn bw-btn--ghost bw-btn--sm" href="#/account/details">Change</a></div></div></section>
+          <a class="bw-btn bw-btn--ghost bw-btn--sm" href="#/account/details">${a ? "Change" : "Add an address"}</a></div></div></section>
 
         <section class="card step"><span class="step__n">3</span><div class="step__body">
           <h2 class="t-heading">Payment</h2>
@@ -1142,6 +1170,14 @@
 
   /* ---------------- Modals ---------------- */
   let lastFocus = null;
+  // Stop the page scrolling behind a modal. Hiding the scrollbar widens the page, so reserve its width (--sbw) to avoid a sideways shift.
+  function lockScroll(on) {
+    const root = document.documentElement, locked = root.classList.contains("is-locked");
+    if (on === locked) return;
+    if (on) root.style.setProperty("--sbw", (window.innerWidth - root.clientWidth) + "px");
+    root.classList.toggle("is-locked", on);
+    if (!on) root.style.removeProperty("--sbw");
+  }
   function openModal(html, size = "") {
     closeModal(true);
     lastFocus = document.activeElement;
@@ -1149,13 +1185,13 @@
     root.className = "modal"; root.id = "modal";
     root.innerHTML = `<div class="modal__dlg ${size ? "modal__dlg--" + size : ""}" role="dialog" aria-modal="true" aria-labelledby="m-title">${html}</div>`;
     document.body.appendChild(root);
-    document.body.style.overflow = "hidden";
+    lockScroll(true);
     const f = root.querySelector("input:not([type=hidden]),select,button:not(.icon-btn),textarea") || root.querySelector("button");
     f && f.focus();
   }
   function closeModal(silent) {
     const m = $("#modal"); if (!m) return;
-    m.remove(); document.body.style.overflow = "";
+    m.remove(); lockScroll(false);
     if (!silent && lastFocus && document.body.contains(lastFocus)) lastFocus.focus();
   }
   function langModal() {
@@ -1229,6 +1265,8 @@
   }
 
   /* ---------------- Prototype control panel ---------------- */
+  // Team notes are hidden for now. Set to true to bring back the Show / Hide option; the notes themselves are untouched.
+  const TEAM_NOTES_OPTION = false;
   function protoPanel() {
     let p = $("#proto");
     const open = p && !$("#proto-panel").hidden;
@@ -1242,12 +1280,11 @@
         <div class="proto__row"><span>Customer</span>${seg("signedIn", [[false, "Signed out"], [true, "Signed in"]])}</div>
         <div class="proto__row"><span>Warhammer+</span>${seg("subscribed", [[true, "Subscriber"], [false, "None"]])}</div>
         <div class="proto__row"><span>Plan</span>${seg("plan", [["monthly", "Monthly"], ["annual", "Annual"]])}</div>
-        <div class="proto__row"><span>Billing</span>${seg("provider", [["web", "Web"], ["apple", "Apple"], ["google", "Google"]])}</div>
         <div class="proto__row"><span>Rewards</span>${seg("rewards", [["notyet", "Not yet"], ["eligible", "Eligible"], ["claimed", "Claimed"]])}</div>
         <div class="proto__row"><span>Status</span>${seg("status", [["active", "Active"], ["cancelled", "Cancelled"], ["lapsed", "Expired"]])}</div>
-        <div class="proto__row"><span>Library</span>${seg("library", [["books", "Has books"], ["empty", "Empty"]])}</div>
+        <div class="proto__row"><span>Library</span>${seg("library", [["empty", "Empty"], ["books", "Has books"]])}</div>
         <div class="proto__row"><span>Device</span>${seg("device", [["auto", "Auto"], ["ios", "iPhone"], ["android", "Android"], ["desktop", "Desktop"]])}</div>
-        <div class="proto__row"><span>Team notes</span>${seg("notes", [[true, "Show"], [false, "Hide"]])}</div>
+        ${TEAM_NOTES_OPTION ? `<div class="proto__row"><span>Team notes</span>${seg("notes", [[true, "Show"], [false, "Hide"]])}</div>` : ""}
         <h3>Jump to</h3>
         <div class="proto__links">
           <a href="#/">Hub (current state)</a><a href="#/sign-in">Single sign-on</a><a href="#/account/details">My Details</a>
@@ -1290,7 +1327,7 @@
     else html = notFound();
     closeModal(true);
     $("#app").innerHTML = html;
-    document.body.classList.toggle("show-notes", !!S.notes);
+    document.body.classList.toggle("show-notes", TEAM_NOTES_OPTION && !!S.notes);
     const titles = { "": S.signedIn ? "My Account" : "My Warhammer", "sign-in": "Sign in", "account/details": "My Details", "account/subscriptions": "My Subscriptions", "account/library": "My Library", "account/redeem": "Redeem a Code" };
     document.title = (titles[path] || (document.querySelector("h1") || {}).textContent || "My Warhammer") + " | My Warhammer";
     document.documentElement.lang = S.locale.split("_")[0];
@@ -1407,7 +1444,7 @@
   const forms = {
     signin(f) {
       const create = !!$("#sso-first");
-      const email = $("#sso-email").value.trim(), pw = $("#sso-pw").value;
+      const email = $("#sso-email").value.trim();
       // Prototype: sign-in is illustrative only, so any (or no) details are accepted.
       const btn = $("#sso-submit"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Signing in…';
       setTimeout(() => {
@@ -1442,7 +1479,8 @@
       if (data.def) S.addresses.forEach(a => a.def = false);
       if (id) Object.assign(S.addresses.find(a => a.id === id), data);
       else S.addresses.push(Object.assign({ id: Date.now() }, data));
-      if (!S.addresses.some(a => a.def) && S.addresses[0]) S.addresses[0].def = true;
+      // Unticking the current default hands it to another address; a lone address keeps it.
+      if (!S.addresses.some(a => a.def)) (S.addresses.find(a => a.id !== id) || S.addresses[0]).def = true;
       save(); closeModal(); rerender(); addrMsg(id ? "Your address has been updated" : "Your address has been added");
     },
     delete(f) {
@@ -1477,7 +1515,7 @@
         const r = redeemCode(value);
         if (!r.ok) return fail(r);
         Object.assign(lib, { tab: "owned", q: "", sys: "all", justAdded: r.book.id });
-        const y = window.scrollY, dlg = $("#modal"); dlg && dlg.remove(); rerender(); dlg && document.body.appendChild(dlg); document.body.style.overflow = dlg ? "hidden" : ""; window.scrollTo(0, y);
+        const y = window.scrollY, dlg = $("#modal"); dlg && dlg.remove(); rerender(); dlg && document.body.appendChild(dlg); lockScroll(!!dlg); window.scrollTo(0, y);
         libRedeemSuccess(r.book);
       }, 700);
     },
@@ -1515,6 +1553,16 @@
     if (e.target.id === "modal") closeModal();
     if (e.target.id === "drawer") $("#drawer").hidden = true;
     if (e.target.closest("#drawer a")) $("#drawer").hidden = true;
+  });
+  // Close the prototype panel after using a Jump to link
+  document.addEventListener("click", e => {
+    if (!e.target.closest(".proto__links a")) return;
+    $("#proto-panel").hidden = true;
+    $(".proto__btn").setAttribute("aria-expanded", "false");
+  });
+  document.addEventListener("click", e => {
+    const form = e.target.closest("form[data-form=address]");
+    if (form && e.target.matches("input.bw-input")) demoFillAddress(form);
   });
   document.addEventListener("submit", e => {
     const f = e.target.closest("[data-form]");

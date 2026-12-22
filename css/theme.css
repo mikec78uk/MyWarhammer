@@ -692,3 +692,15 @@ form[data-form=personal] .fields{grid-template-columns:minmax(0,440px)}
   .inc-card{padding:24px;min-height:0}
   .inc-card__title{padding-top:32px;font-size:20px;line-height:26px}
 }
+@media (min-width:641px){.proto__panel{width:330px}}
+.alert[hidden]{display:none}
+/* Default-address tick box, locked when it's the only address */
+.check--locked,.check--locked input{cursor:not-allowed}
+.check--locked{color:var(--ink-muted)}
+.check--locked input{opacity:1}
+.check-hint{margin:4px 0 0 26px;font-size:13px;line-height:18px;color:var(--ink-muted)}
+/* Page scroll lock while a modal is open: --sbw is the width of the hidden scrollbar */
+html.is-locked{overflow:hidden}
+html.is-locked body{padding-right:var(--sbw,0px)}
+html.is-locked .gh{margin-right:calc(-1 * var(--sbw,0px));padding-right:var(--sbw,0px)}
+html.is-locked .reward-prompt{margin-right:var(--sbw,0px)}
