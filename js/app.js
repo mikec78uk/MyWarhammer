@@ -29,6 +29,7 @@
   /* ---------------- State ---------------- */
   const KEY = "mw-proto-v4";
   // PRESENTATION AID: clicking a text field in "Add a new address" fills the form with the next of these.
+  // It also lets the subscribe, payment and switch-to-annual buttons click straight through: anything left empty is filled with samples.
   // Set DEMO_ADDRESS_FILL to false for usability testing.
   const DEMO_ADDRESS_FILL = true;
   const DEMO_ADDRESSES = [
@@ -87,7 +88,7 @@
   let flash = null;          // one-off message shown on next render
   let lastPath = null;
   const lib = { q: "", sys: "all", sort: "title-asc", tab: "owned", limit: 24, justAdded: null };
-  const ui = { upgradeDone: false, cancelDone: false, redeem: null };
+  const ui = { subDone: null, upgradeDone: false, cancelDone: false, redeem: null };
 
   /* ---------------- Helpers ---------------- */
   const $ = (s, r = document) => r.querySelector(s);
@@ -202,7 +203,7 @@
         <div class="gh__right">
           ${!S.signedIn ? "" : hasPlus()
             ? `<a class="gh__plus" href="#/account/subscriptions" title="Manage your subscription in My Subscriptions">${ico("star", "ico--sm")}Warhammer+ subscriber</a>`
-            : `<a class="gh__upgrade" href="${URLS.plus}" target="_blank" rel="noopener">Upgrade to Warhammer+<span class="sr-only"> (opens in a new tab)</span></a>`}
+            : `<a class="gh__upgrade" href="#/account/subscriptions/subscribe">Upgrade to Warhammer+</a>`}
           <button class="gh__link gh__lang" data-action="toggle-menu" data-menu="dd-lang" aria-expanded="false" aria-controls="dd-lang" aria-label="Please select your country. Current: ${esc(l.region)} - ${esc(l.lang)}">${ico("globe", "ico--sm")}<span>${localeShort(l)}</span>${ico("chevDown", "ico--sm")}</button>
           <div class="dd dd--lang" id="dd-lang" hidden><p class="t-label faint" style="padding:8px 12px 4px">Please select your country</p><ul class="locales locales--list">${localeItems()}</ul></div>
           ${pin("G2")}
@@ -568,6 +569,24 @@
     ["ad-name", "ad-line1", "ad-city", "ad-postcode"].forEach(id => setErr(id, ""));
   }
 
+  // Presentation aid: called on submit. Fills only what's empty, so anything typed wrongly still shows its error.
+  function demoComplete() {
+    if (!DEMO_ADDRESS_FILL) return;
+    const put = (id, v) => { const i = $("#" + id); if (i && !i.value.trim()) i.value = v; };
+    if ($("#sub-code") && $("#sub-code").value.trim() && !codeForm().dataset.code) actions["apply-sub-code"]();
+    if ($("#pay-addr") && !$("#pay-addr").hidden) {
+      const fresh = DEMO_ADDRESSES.find(d => !S.addresses.some(a => a.line1 === d.line1 && a.postcode === d.postcode)), a = fresh || DEMO_ADDRESSES[0];
+      if (!fresh && !$("#ad-line1").value.trim()) $("#pay-save").checked = false; // don't save a duplicate
+      ["name", "line1", "city", "postcode"].forEach(k => put("ad-" + k, a[k]));
+    }
+    if ($("#pc-num") && !($("#sub-card") && $("#sub-card").hidden)) {
+      const c = DEMO_CARDS.find(x => x.num.slice(-4) !== S.pay.last4) || DEMO_CARDS[0];
+      put("pc-num", c.num); put("pc-exp", c.exp); put("pc-name", c.name);
+      put("pc-cvv", cardBrand(digits($("#pc-num").value)) === "American Express" ? "1234" : c.cvv);
+      showBrand();
+    }
+    if ($("#up-terms")) { $("#up-terms").checked = true; $("#up-terms-err").hidden = true; }
+  }
   function demoFillCard(form) {
     const next = DEMO_CARDS.find(c => c.num.slice(-4) !== S.pay.last4), ids = ["name", "num", "exp", "cvv"];
     if (!DEMO_ADDRESS_FILL || !next || form.dataset.cardFilled || ids.some(k => $("#pc-" + k).value.trim())) return;
@@ -774,7 +793,7 @@
     if (c.type !== "book" && S.subscribed && !S.lapsed && S.provider !== "web")
       return { ok: false, title: "This code can't be added to your subscription", msg: `Your subscription is billed through ${PROVIDERS[S.provider].name}, so gift vouchers and promo codes can't be applied to it here.`, cta: { label: "Go to My Subscriptions", href: "#/account/subscriptions" } };
     if (c.type === "currency") return { ok: false, title: "This voucher is for a different region", msg: "The voucher's currency doesn't match your account's region. Check your region, or contact Customer Services for help." };
-    if (c.type === "promo" && (!S.subscribed || S.lapsed)) return { ok: false, title: "You need an active Warhammer+ subscription", msg: "Promo codes are applied to an existing Warhammer+ subscription.", cta: { label: "Subscribe now", href: URLS.plus, ext: true } };
+    if (c.type === "promo" && (!S.subscribed || S.lapsed)) return { ok: false, title: "You need an active Warhammer+ subscription", msg: "Promo codes are applied to an existing Warhammer+ subscription.", cta: { label: "Subscribe now", href: "#/account/subscriptions/subscribe" } };
     if (c.type === "book") {
       const b = BOOKS.find(x => x.id === c.book);
       if (S.owned.includes(b.id)) return { ok: false, title: "You already own this book", msg: `${b.title} is already in your library.` };
@@ -857,7 +876,7 @@
       : web ? `Next payment: ${amount} on ${nextBilling()} from ${esc(payLabel())}` : `Renewal managed by ${prov.name}`;
 
     let banner = "";
-    if (status === "lapsed") banner = alertBox("info", "Your subscription is no longer active", `<span>Resubscribe to get Warhammer+ back, including Warhammer TV, the Vault and your subscriber rewards.</span><div class="row" style="margin-top:12px">${ext(URLS.plus, "Resubscribe now", "bw-btn bw-btn--primary bw-btn--sm")}</div>`);
+    if (status === "lapsed") banner = alertBox("info", "Your subscription is no longer active", `<span>Resubscribe to get Warhammer+ back, including Warhammer TV, the Vault and your subscriber rewards.</span><div class="row" style="margin-top:12px"><a class="bw-btn bw-btn--primary bw-btn--sm" href="#/account/subscriptions/subscribe">Resubscribe now</a></div>`);
     else if (status === "cancelled" && web) banner = alertBox("info", "Your subscription has been cancelled", `<span>You'll keep access until ${nextBilling()}. You can resubscribe at any time before then without losing your rewards progress.</span>`);
     else if (!web) banner = alertBox("info", `Billed through ${prov.name}`, `<span>${status === "cancelled" ? "Cancelled. " : ""}You can manage your subscription, payment details and cancellation on your ${prov.device} device. Gift vouchers and promo codes can't be applied to it here.</span>`);
 
@@ -914,7 +933,9 @@
     monthly: { done: 4, of: 12, unit: "consecutive months", date: "12 August 2027", since: "August 2026", rule: "Rewards unlock after 12 consecutive months of membership. We'll email you as soon as you become eligible so you can place your order." },
     annual: { done: 10, of: 28, unit: "days", date: "8 January 2027", since: "December 2026", rule: "As an annual subscriber, you can claim your chosen miniature 28 days after subscribing. We'll email you as soon as you become eligible so you can place your order." }
   };
-  const unlock = () => UNLOCKS[S.plan] || UNLOCKS.monthly;
+  // Someone who has just subscribed in the prototype starts from zero
+  const FRESH = { monthly: { done: 0, date: "20 December 2027" }, annual: { done: 0, date: "15 January 2027" } };
+  const unlock = () => ({ ...(UNLOCKS[S.plan] || UNLOCKS.monthly), ...(S.fresh ? FRESH[S.plan] : {}) });
   const APPS = {
     w40k: { name: "Warhammer 40,000: The App", ios: "https://apps.apple.com/us/app/warhammer-40-000-the-app/id6443503982", android: "https://play.google.com/store/apps/details?id=com.gamesworkshop.w40k&hl=en_GB" },
     aos: { name: "Warhammer Age of Sigmar: The App", ios: "https://apps.apple.com/us/app/warhammer-age-of-sigmar/id6467856784", android: "https://play.google.com/store/apps/details?id=com.gamesworkshop.aos4&hl=en_GB" }
@@ -960,7 +981,7 @@
       cta = `
       <div class="rw-progress" role="group" aria-label="Rewards eligibility">
         <div class="rw-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${u.of}" aria-valuenow="${u.done}" aria-label="${S.plan === "annual" ? "Days since subscribing" : "Consecutive months of membership"}"><span style="width:${Math.round(u.done / u.of * 100)}%"></span></div>
-        <p>You've been a subscriber for <strong>${u.done} of ${u.of} ${u.unit}</strong> · You can claim from <strong>${u.date}</strong></p>
+        <p>${u.done ? `You've been a subscriber for <strong>${u.done} of ${u.of} ${u.unit}</strong>` : "Your subscription has just started"} · You can claim from <strong>${u.date}</strong></p>
       </div>
       ${S.plan !== "annual" && S.provider === "web" ? `<p class="rw-early"><a href="#/account/subscriptions/upgrade">Switch to annual</a> to unlock after 28 days</p>` : ""}`;
     } else if (S.rewardChoice) {
@@ -1023,32 +1044,47 @@
     </aside>`;
   }
   const plusBenefits = () => [
-    ["tv", "Warhammer TV", "Animated series, painting tutorials and battle reports."],
-    ["archive", "Warhammer Vault", "Rulebooks, supplements and White Dwarf back issues."],
-    ["phoneApp", "The Apps", "Full rules and army builders for 40,000 and Age of Sigmar."],
-    ["gift", "Subscriber rewards", "Exclusive miniatures and the Yearbook for annual subscribers."]
+    ["tv", "Warhammer TV", "Original animations and hobby shows from the Warhammer team, with new episodes every week."],
+    ["phoneApp", "Premium app access", "Search rules and build armies in Warhammer 40,000: The App and Warhammer Age of Sigmar: The App."],
+    ["archive", "Warhammer Vault", "An archive of Warhammer lore, from classic books to back issues of White Dwarf."],
+    ["gift", "Subscriber-only rewards", "Exclusive miniatures and a Warhammer Yearbook, with free shipping."],
+    ["ticket", "Save on merch", "A 15% discount code for Merch.Warhammer.com every month. Terms and conditions apply."],
+    ["sparkle", "Giveaways and offers", "Subscriber-only competitions, plus exclusive discounts from our licensed partners."]
   ];
   function subsSell() {
     return accountPage({
-      active: "subscriptions", crumbs: [["My Subscriptions"]], title: "My Subscriptions",
-      intro: "You don't have a Warhammer+ subscription yet.",
+      active: "subscriptions", crumbs: [["My Subscriptions"]], title: "My Subscriptions", hideHead: true,
       body: `<div class="stack-lg">
       <section class="card tile--feature tile" style="padding:0">
         <div class="tile__body"><span class="tag">Warhammer+ ${pin("01")}</span><h2 class="t-title">More Warhammer. More often.</h2>
           <p>Watch exclusive animated series and hobby shows, read decades of rules and magazines, build armies with the full rules in the apps, and get subscriber-only miniatures.</p>
-          <div class="row" style="margin-top:8px">${ext(URLS.plus, "Subscribe at Warhammer+", "bw-btn bw-btn--primary")}<a class="bw-btn bw-btn--ghost" href="#/account/redeem">I have a gift voucher</a></div></div>
+          <div class="row" style="margin-top:8px"><a class="bw-btn bw-btn--primary" href="#/account/subscriptions/subscribe">Subscribe to Warhammer+</a><a class="bw-btn bw-btn--ghost" href="#/account/redeem">I have a gift voucher</a></div></div>
         ${ph("Image · Warhammer+ hero")}
       </section>
-      <section aria-labelledby="b-h"><h2 id="b-h" class="t-heading" style="margin-bottom:16px">What you get ${pin("02")}</h2>
-        <div class="grid grid-4">${plusBenefits().map(([i, t, d]) => `<div class="benefit card"><span class="ico-box">${ico(i)}</span><h3 class="t-heading">${t}</h3><p>${d}</p></div>`).join("")}</div></section>
       <section aria-labelledby="pr-h"><h2 id="pr-h" class="t-heading" style="margin-bottom:16px">Choose how you pay</h2>
         <div class="grid grid-2">
-          <div class="card"><p class="t-label faint">Monthly</p><p class="t-display" style="margin:8px 0">£6.99</p><p class="muted">per month. Cancel any time.</p></div>
-          <div class="card card--tint"><div class="row row--between"><p class="t-label faint">Annual</p><span class="rw-hero__eyebrow">Best value</span></div><p class="t-display" style="margin:8px 0">£61.99</p><p class="muted">per year: 12 months for the price of 9, plus subscriber-only miniatures.</p></div>
+          <div class="card plan-card">
+            <p class="rw-hero__eyebrow plan-card__label plan-card__label--empty" aria-hidden="true">&nbsp;</p>
+            <h3 class="plan-card__name">Monthly plan</h3>
+            <p class="plan-card__price">£6.99 <span>/ month</span></p>
+            <p class="plan-card__note">Billed monthly · Cancel any time</p>
+            <ul class="plan-card__list"><li>${ico("check", "ico--sm")}<span>Everything in Warhammer+</span></li><li>${ico("check", "ico--sm")}<span>Claim your subscriber-only miniature after <strong>12 consecutive months</strong></span></li></ul>
+            <a class="bw-btn bw-btn--outline" href="#/account/subscriptions/subscribe?plan=monthly">Subscribe monthly</a>
+          </div>
+          <div class="card plan-card plan-card--best">
+            <p class="rw-hero__eyebrow plan-card__label">Most popular · Best value</p>
+            <h3 class="plan-card__name">Annual plan</h3>
+            <p class="plan-card__price">£61.99 <span>/ year</span></p>
+            <p class="plan-card__note">Equivalent to £5.17 a month. <strong>Save £21.89 a year</strong></p>
+            <ul class="plan-card__list"><li>${ico("check", "ico--sm")}<span>Everything in Warhammer+</span></li><li>${ico("check", "ico--sm")}<span>Claim your subscriber-only miniature after just <strong>28 days</strong></span></li></ul>
+            <a class="bw-btn bw-btn--primary" href="#/account/subscriptions/subscribe?plan=annual">Subscribe annually</a>
+          </div>
         </div>
-        <div class="row" style="margin-top:24px">${ext(URLS.plus, "Subscribe at Warhammer+", "bw-btn bw-btn--primary")}<span class="t-small muted">You'll be taken to warhammerplus.com to choose a plan.</span></div>
       </section>
-      ${notes([["01", "Not subscribed. Sells the benefits; the subscribe CTA hands off to warhammerplus.com (new tab)."], ["02", "Benefit copy and pricing are placeholders. Pricing may need to be localised per region."]])}</div>`
+      <section aria-labelledby="b-h"><h2 id="b-h" class="t-heading" style="margin-bottom:16px">What's included ${pin("02")}</h2>
+        <div class="grid grid-3 benefits">${plusBenefits().map(([i, t, d]) => `<div class="benefit card"><span class="ico-box">${ico(i)}</span><div><h3 class="t-heading">${t}</h3><p>${d}</p></div></div>`).join("")}</div>
+        <div class="row" style="margin-top:24px">${ext(URLS.plus, "Learn more about Warhammer+", "bw-btn bw-btn--outline")}</div></section>
+      ${notes([["01", "Not subscribed. Sells the benefits; the subscribe CTAs go to the first-time subscribe page."], ["02", "Benefit copy and pricing are placeholders. Pricing may need to be localised per region."]])}</div>`
     });
   }
   // Card helpers. Any made-up number of the right length is accepted, so nobody needs to use a real card.
@@ -1071,12 +1107,127 @@
     flash = { type: "success", title: "Payment details updated", msg: `<span>${msg}</span>`, inline: true };
     location.hash = "#/account/subscriptions";
   }
+  // Shared by Payment details and the subscribe page
+  function cardFields() {
+    return `<div class="fields pay-fields">
+              <div class="span-2 pay-num">${field("pc-num", "Card number", "", { ac: "off", req: true, num: true, ph: "0000 0000 0000 0000" })}<span class="pay-num__brand" id="pc-brand" aria-live="polite"></span></div>
+              ${field("pc-exp", "Expiry date", "", { ac: "off", req: true, num: true, ph: "MM/YY" })}
+              ${field("pc-cvv", "Security code", "", { ac: "off", req: true, num: true, ph: "CVV" })}
+              ${field("pc-name", "Name on card", "", { span: true, ac: "off", req: true })}
+            </div>`;
+  }
+  function billingFields(hideLegend) {
+    const saved = S.addresses.slice().sort((x, y) => !!y.def - !!x.def); // default first, and selected
+    return `<fieldset class="pay-bill"><legend class="${hideLegend ? "sr-only" : "pay-addr__h"}">Billing address</legend>
+              ${saved.map((a, i) => `<label class="pay-opt"><input type="radio" name="pay-bill" value="${a.id}" ${i ? "" : "checked"}><span>${a.def ? '<span class="pay-opt__label">Default address</span>' : ""}<strong>${esc(a.name)}</strong><span class="pay-opt__addr">${[a.line1, a.line2, a.city, a.county, a.postcode, a.country].filter(Boolean).map(esc).join(", ")}</span></span></label>`).join("")}
+              ${saved.length ? `<label class="pay-opt"><input type="radio" name="pay-bill" value="new"><span><strong>Add a new address</strong></span></label>` : ""}
+              <div id="pay-addr" class="pay-addr" ${saved.length ? "hidden" : ""}><div class="fields">${addressFields({ country: "United Kingdom" })}
+                <label class="check span-2"><input type="checkbox" id="pay-save" checked> Save to my addresses</label></div></div>
+            </fieldset>`;
+  }
+  const val = id => $("#" + id).value.trim();
+  function cardErrors() {
+    const num = digits(val("pc-num")), ax = cardBrand(num) === "American Express", exp = val("pc-exp"), [mm, yy] = exp.split("/");
+    const expOk = /^\d\d\/\d\d$/.test(exp) && +mm >= 1 && +mm <= 12, past = expOk && new Date(2000 + +yy, +mm, 1) <= new Date();
+    return {
+      "pc-num": !num ? "Enter your card number." : num.length === (ax ? 15 : 16) ? "" : "Check your card number. It looks too short.",
+      "pc-exp": !exp ? "Enter the expiry date." : !expOk ? "Enter the date as MM/YY." : past ? "This card has expired." : "",
+      "pc-cvv": digits(val("pc-cvv")).length === (ax ? 4 : 3) ? "" : `Enter the ${ax ? 4 : 3}-digit code.`,
+      "pc-name": val("pc-name") ? "" : "Enter the name on your card."
+    };
+  }
+  const billingErrors = () => $("#pay-addr").hidden ? {} : {
+    "ad-name": val("ad-name") ? "" : "Enter your full name.", "ad-line1": val("ad-line1") ? "" : "Enter the first line of your address.",
+    "ad-city": val("ad-city") ? "" : "Enter a town or city.", "ad-postcode": val("ad-postcode") ? "" : "Enter a postcode."
+  };
+  const readCard = () => { const num = digits(val("pc-num")), [mm, yy] = val("pc-exp").split("/"); return { brand: cardBrand(num) || "Card", last4: num.slice(-4), exp: `${mm}/20${yy}` }; };
+  const readNewAddress = () => $("#pay-addr").hidden || !$("#pay-save").checked ? null
+    : { id: Date.now(), name: val("ad-name"), line1: val("ad-line1"), line2: val("ad-line2"), city: val("ad-city"), county: val("ad-county"), postcode: val("ad-postcode").toUpperCase(), country: $("#ad-country").value, def: !S.addresses.length };
+  const showErrors = errs => { Object.entries(errs).forEach(([id, msg]) => setErr(id, msg)); };
+
+  /* First-time subscribe page. Starts with nothing filled in; every "subscribe" prompt links here. */
+  const SUB_PLANS = {
+    monthly: { price: 6.99, per: "month", renews: "20 January 2027", date: "2026-12-20", every: "every month", reward: "On the monthly plan, you can claim your rewards after <strong>12 consecutive months</strong>. We'll email you as soon as you become eligible so you can place your order." },
+    annual: { price: 61.99, per: "year", renews: "18 December 2027", date: "2026-12-18", every: "every year", reward: "On the annual plan, you can claim your rewards just <strong>28 days</strong> after subscribing. We'll email you as soon as you become eligible so you can place your order." }
+  };
+  // Gift voucher and promo code box, shared by the subscribe and switch to annual pages
+  const CODE_TITLE = 'Gift voucher or promo code <span class="muted" style="font-weight:400">(optional)</span>';
+  const codeBox = () => `<div class="bw-field sub-code">
+            <label for="sub-code">Enter your code</label>
+            <div class="row"><input class="bw-input" id="sub-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXXXXX" aria-describedby="sub-code-err"><button type="button" class="bw-btn bw-btn--outline" id="sub-code-btn" data-action="apply-sub-code">Apply</button></div>
+            <small class="bw-field__error" id="sub-code-err" role="alert" hidden></small>
+            <p id="sub-code-ok" class="sub-code__ok" role="status" hidden></p>
+            <small class="demo-codes" id="sub-code-demo">Prototype, tap to fill: ${demoCodes("sub-code", ["WHPLUSGIFT", "PROMO10"])} work · ${demoCodes("sub-code", ["USED1234", "EXPIRED01"])} show errors</small></div>`;
+  const codeForm = () => $("#sub-code").closest("form");
+  // Year 6 rewards summary, shared by the subscribe and switch to annual pages
+  const rewardBlock = text => `<div class="sub-reward"><img src="assets/rewards-year6.webp" alt="Year 6 rewards: two subscriber-only miniatures and the Warhammer Yearbook 2026"><div><h3>Includes Year 6 subscriber rewards</h3><p>The Warhammer Yearbook 2026 and your choice of subscriber-only miniature. <span id="sub-reward">${text}</span></p></div></div>`;
+  function subsSubscribe(q) {
+    if (S.subscribed && !S.lapsed) {
+      if (!ui.subDone) return subscriptions();
+      const p = SUB_PLANS[S.plan];
+      return accountPage({
+        active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Subscribe"]], title: "You're subscribed",
+        body: `<div class="card success-hero" role="status"><span class="tick">${ico("check", "ico--lg")}</span><h2 class="t-title">Welcome to Warhammer+</h2>
+          <p>${ui.subDone.code === "gift" ? "Your gift voucher covers your first 12 months, so there's nothing to pay today." : `We've taken a payment of ${money(ui.subDone.paid)} from your ${esc(S.pay.brand === "PayPal" ? "PayPal account" : payLabel())}.`}</p>
+          <p>Your ${S.plan} subscription will renew on ${p.renews}.</p>
+          <p>${ui.subDone.code === "gift" ? "A confirmation" : "A receipt"} is on its way to ${esc(maskEmail(S.user.email))}.</p>
+          <div class="row"><a class="bw-btn bw-btn--primary" href="#/account/subscriptions">View my subscription</a></div></div>`
+      });
+    }
+    const plan = q.get("plan") === "monthly" ? "monthly" : "annual";
+    const step = (n, h, body, intro) => `<section class="card step"><span class="step__n" aria-hidden="true">${n}</span><div class="step__body"><h2 class="t-heading">${h}</h2>${intro ? `<p class="muted t-small" style="margin-top:4px">${intro}</p>` : ""}<div class="sub-step">${body}</div></div></section>`;
+    const planOpt = (id, name, note, label) => `<label class="pay-opt sub-plan"><input type="radio" name="sub-plan" value="${id}" ${id === plan ? "checked" : ""}><span><span class="sub-plan__top"><strong>${name}</strong>${label ? `<span class="rw-hero__eyebrow sub-plan__label">${label}</span>` : ""}</span><span class="sub-plan__price">${money(SUB_PLANS[id].price)} <small>/ ${SUB_PLANS[id].per}</small></span><span class="pay-opt__addr">${note}</span></span></label>`;
+    return accountPage({
+      active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Subscribe"]], title: "Subscribe to Warhammer+", intro: "More Warhammer. More often.",
+      body: `<form data-form="subscribe" class="stack-lg" style="max-width:820px" novalidate>
+        ${step(1, "Choose your plan", `<div class="sub-plans" role="radiogroup" aria-label="Plan">${planOpt("monthly", "Monthly plan", "Billed monthly · Cancel any time")}${planOpt("annual", "Annual plan", "Equivalent to £5.17 a month<br>Save £21.89 a year", "Best value")}</div>
+          ${rewardBlock(SUB_PLANS[plan].reward)}`)}
+        ${step(2, CODE_TITLE, codeBox())}
+        ${step(3, "Payment", `<p id="sub-later" class="muted t-small" style="margin:0 0 16px" hidden>Nothing to pay today. We'll only use this when your subscription renews on ${SUB_PLANS.annual.renews}.</p><div class="sub-pay" role="radiogroup" aria-label="Payment method">
+            <label class="pay-opt"><input type="radio" name="sub-pay" value="card" checked><span><strong>Credit or debit card</strong></span></label>
+            <label class="pay-opt"><input type="radio" name="sub-pay" value="paypal"><span><strong>PayPal</strong></span></label></div>
+          <div id="sub-card" class="sub-card">${cardFields()}</div>
+          <p id="sub-paypal" class="muted t-small sub-card" hidden>You'll be asked to confirm with PayPal after you subscribe.</p>`, "Your payment details are handled securely by our payment provider.")}
+        ${step(4, "Billing address", billingFields(true))}
+        ${step(5, "Summary", `<div id="sub-summary" aria-live="polite">${subSummary(plan)}</div>
+          <label class="check"><input type="checkbox" id="up-terms" aria-describedby="up-terms-err"> <span>I have read and agree to the ${ext(URLS.terms, "terms and conditions")}</span></label>
+          <small class="bw-field__error" id="up-terms-err" hidden style="margin-top:6px">${ico("alert", "ico--sm")}Please agree to the terms and conditions to continue.</small>
+          <div class="row" style="margin-top:24px"><button class="bw-btn bw-btn--primary" type="submit" id="sub-btn">Subscribe and pay ${money(SUB_PLANS[plan].price)}</button><a class="bw-btn bw-btn--outline" href="#/account/subscriptions">Cancel</a></div>`)}
+      </form>`
+    });
+  }
+  // code: "gift" (12 months, annual plan only), "promo" (10% off) or nothing
+  const subDue = (plan, code) => code === "gift" ? 0 : Math.round(SUB_PLANS[plan].price * (code === "promo" ? 90 : 100)) / 100;
+  const subBtn = (plan, code) => code === "gift" ? "Subscribe" : `Subscribe and pay ${money(subDue(plan, code))}`;
+  function subSummary(plan, code) {
+    const p = SUB_PLANS[plan];
+    return `<dl class="kv" style="margin:0 0 16px"><dt>Plan</dt><dd>${PLANS[plan].name}</dd>${code === "gift" ? "<dt>Gift voucher</dt><dd>12 months of Warhammer+</dd>" : code ? "<dt>Promo code</dt><dd>10% off your first payment</dd>" : ""}<dt>Due today</dt><dd><strong>${money(subDue(plan, code))}</strong></dd><dt>Renews</dt><dd>${p.renews}, then automatically ${p.every} at ${money(p.price)}</dd></dl>`;
+  }
+  function setSubCode(code) {
+    const f = codeForm(), ok = $("#sub-code-ok");
+    if (code) f.dataset.code = code; else delete f.dataset.code;
+    setErr("sub-code", "");
+    $("#sub-code").readOnly = !!code; $("#sub-code-btn").textContent = code ? "Remove" : "Apply"; $("#sub-code-demo").hidden = !!code;
+    ok.hidden = !code;
+    ok.innerHTML = ico("checkCircle", "ico--sm") + (code === "gift" ? "Gift voucher applied: 12 months of Warhammer+ on the annual plan." : "Promo code applied: 10% off your first payment.");
+    if (f.dataset.form === "subscribe") updateSubscribe(); else updateTotals("annual", code);
+  }
+  function updateSubscribe() { // in place, so nothing already typed is lost
+    const f = $("form[data-form=subscribe]"), plan = f.querySelector("[name=sub-plan]:checked").value, card = f.querySelector("[name=sub-pay]:checked").value === "card", code = f.dataset.code;
+    $("#sub-reward").innerHTML = SUB_PLANS[plan].reward;
+    $("#sub-card").hidden = !card; $("#sub-paypal").hidden = card;
+    updateTotals(plan, code);
+  }
+  function updateTotals(plan, code) {
+    $("#sub-summary").innerHTML = subSummary(plan, code);
+    $("#sub-later").hidden = code !== "gift";
+    $("#sub-btn").textContent = code === "gift" && $("form[data-form=upgrade]") ? "Switch to annual" : subBtn(plan, code);
+  }
   function subsPayment() {
     if (!S.subscribed) return subsSell();
     if (S.provider !== "web" || S.lapsed) return subscriptions();
     const paypal = S.pay.brand === "PayPal";
     const logo = { Visa: "VISA", Mastercard: "MC", "American Express": "AMEX", PayPal: "PP" }[S.pay.brand] || "CARD";
-    const addr = S.addresses.find(x => x.def) || S.addresses[0];
     return accountPage({
       active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Payment details"]], title: "Payment details",
       intro: "The card or PayPal account we'll use for your Warhammer+ payments.",
@@ -1085,14 +1236,8 @@
           <div class="row">${ph(logo, "width:56px;height:36px;padding:0;align-items:center;justify-content:center")}<div><strong>${esc(payLabel())}</strong><p class="t-small muted">${paypal ? esc(maskEmail(S.user.email)) : `Expires ${esc(S.pay.exp)}`}</p></div></div></section>
         <section class="card"><div class="card__head"><div><h2 class="t-heading">Replace with a new card</h2><p>Your card details are handled securely by our payment provider.</p></div></div>
           <form data-form="payment" class="stack" novalidate>
-            <div class="fields pay-fields">
-              ${field("pc-name", "Name on card", "", { span: true, ac: "off", req: true })}
-              <div class="span-2 pay-num">${field("pc-num", "Card number", "", { ac: "off", req: true, num: true, ph: "0000 0000 0000 0000" })}<span class="pay-num__brand" id="pc-brand" aria-live="polite"></span></div>
-              ${field("pc-exp", "Expiry date", "", { ac: "off", req: true, num: true, ph: "MM/YY" })}
-              ${field("pc-cvv", "Security code", "", { ac: "off", req: true, num: true, ph: "CVV" })}
-            </div>
-            ${addr ? `<div><label class="check"><input type="checkbox" id="pay-def" checked aria-describedby="pay-def-hint"> Use my default address for billing</label><p class="check-hint" id="pay-def-hint">${[addr.line1, addr.city, addr.postcode].filter(Boolean).map(esc).join(", ")}</p></div>` : ""}
-            <div id="pay-addr" class="pay-addr" ${addr ? "hidden" : ""}><h3 class="pay-addr__h">Billing address</h3><div class="fields">${addressFields({ country: "United Kingdom" })}</div></div>
+            ${cardFields()}
+            ${billingFields()}
             <div class="row"><button class="bw-btn bw-btn--primary" type="submit">Use this card</button></div>
           </form>
           ${paypal ? "" : `<div class="or">or</div>
@@ -1149,10 +1294,13 @@
     if (!S.subscribed) return subsSell();
     if (S.provider !== "web" || S.lapsed) return subscriptions();
     if (ui.upgradeDone || S.plan === "annual") {
+      const done = ui.upgradeDone || { paid: SUB_PLANS.annual.price };
       return accountPage({
         active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Switch to annual"]], title: "You're on Warhammer+ Annual",
         body: `<div class="card success-hero" role="status"><span class="tick">${ico("check", "ico--lg")}</span><h2 class="t-title">Welcome to Warhammer+ Annual</h2>
-          <p>Your subscription has been upgraded. We've taken a payment of £61.99 and your subscription will renew on 18 December 2027. A receipt is on its way to ${esc(maskEmail(S.user.email))}.</p>
+          <p>Your subscription has been upgraded. ${done.code === "gift" ? "Your gift voucher covers your first 12 months, so there's nothing to pay today." : `We've taken a payment of ${money(done.paid)}.`}</p>
+          <p>Your annual subscription will renew on 18 December 2027.</p>
+          <p>${done.code === "gift" ? "A confirmation" : "A receipt"} is on its way to ${esc(maskEmail(S.user.email))}.</p>
           <div class="row"><a class="bw-btn bw-btn--primary" href="#/account/subscriptions">View my subscription</a></div></div>`
       });
     }
@@ -1162,40 +1310,35 @@
       intro: "12 months for the price of 9, plus your choice of subscriber-only miniature.",
       body: `<form data-form="upgrade" class="stack-lg" style="max-width:820px" novalidate>
         <section class="card"><div class="compare">
-          <div class="row">${ph("WH+")}<div><p class="t-label faint">Current</p><strong>${PLANS[S.plan].name}</strong><p class="t-small muted">${PLANS[S.plan].price}</p></div></div>
+          <div class="row"><div><p class="t-label faint">Current</p><strong>${PLANS[S.plan].name}</strong><p class="t-small muted">${PLANS[S.plan].price}</p></div></div>
           ${ico("arrowRight")}
-          <div class="row">${ph("WH+")}<div><p class="t-label faint">New</p><strong>Warhammer+ Annual</strong><p class="t-small muted">£61.99 a year</p></div></div>
-        </div></section>
+          <div class="row"><div><p class="t-label faint">New</p><strong>Warhammer+ Annual</strong><p class="t-small muted">£61.99 a year</p></div></div>
+        </div>
+          ${rewardBlock(SUB_PLANS.annual.reward.replace("after subscribing", "after switching"))}</section>
 
-        <section class="card step"><span class="step__n">1</span><div class="step__body">
-          <h2 class="t-heading">Choose your subscriber-only miniature ${pin("01")}</h2><p class="muted t-small" style="margin:4px 0 16px">You can order this once you reach your eligibility date. The other can be bought on Warhammer.com.</p>
-          <div class="reward-pick" role="radiogroup" aria-label="Subscriber miniature">
-            ${YEAR6_OPTIONS.map((t, i) => `<label class="reward">${ph("Image 1:1")}<div class="r-foot"><input type="radio" name="reward" value="${i}" ${i === 0 ? "checked" : ""}>${optionText(i)}</div></label>`).join("")}
-          </div></div></section>
+        <section class="card step"><span class="step__n">1</span><div class="step__body"><h2 class="t-heading">${CODE_TITLE}</h2><div class="sub-step">${codeBox()}</div></div></section>
 
         <section class="card step"><span class="step__n">2</span><div class="step__body">
+          <h2 class="t-heading">Payment</h2>
+          <p id="sub-later" class="muted t-small" style="margin:8px 0 0" hidden>Nothing to pay today. We'll only use this when your subscription renews on ${SUB_PLANS.annual.renews}.</p>
+          <div class="stack" style="margin-top:12px">
+            <label class="check"><input type="radio" name="pay" checked> <span>${ico("card", "ico--sm")} ${esc(payLabel())}</span></label>
+            <label class="check"><input type="radio" name="pay"> <span>Use a different card or PayPal</span></label>
+          </div></div></section>
+
+        <section class="card step"><span class="step__n">3</span><div class="step__body">
           <h2 class="t-heading">Billing address</h2>
           <div class="row row--between" style="margin-top:12px;align-items:flex-start"><address style="font-style:normal;color:var(--ink-muted);font-size:14px;line-height:21px">${a ? [a.name, a.line1, a.line2, a.city, a.postcode, a.country].filter(Boolean).map(esc).join("<br>") : "No saved address"}</address>
           <a class="bw-btn bw-btn--ghost bw-btn--sm" href="#/account/details">${a ? "Change" : "Add an address"}</a></div></div></section>
 
-        <section class="card step"><span class="step__n">3</span><div class="step__body">
-          <h2 class="t-heading">Payment</h2>
-          <div class="stack" style="margin-top:12px">
-            <label class="check"><input type="radio" name="pay" checked> <span>${ico("card", "ico--sm")} ${esc(payLabel())}</span></label>
-            <label class="check"><input type="radio" name="pay"> <span>Use a different card or PayPal</span></label>
-            <details><summary class="link" style="font-size:14px">Have a gift voucher or promo code?</summary>
-              <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input class="bw-input" id="up-code" placeholder="Enter code" style="max-width:260px"><button type="button" class="bw-btn bw-btn--outline" data-action="apply-upgrade-code">Apply</button></div>
-              <small id="up-code-msg" class="t-small"></small></details>
-          </div></div></section>
-
         <section class="card step"><span class="step__n">4</span><div class="step__body">
           <h2 class="t-heading">Summary</h2>
-          <dl class="kv" style="margin:12px 0 16px"><dt>Due today</dt><dd><strong>£61.99</strong></dd><dt>Renews on</dt><dd>18 December 2027, automatically</dd></dl>
+          <div id="sub-summary" aria-live="polite" style="margin-top:12px">${subSummary("annual")}</div>
           <label class="check"><input type="checkbox" id="up-terms"> <span>I have read and agree to the ${ext(URLS.terms, "terms and conditions")}</span></label>
           <small class="bw-field__error" id="up-terms-err" hidden style="margin-top:6px">${ico("alert", "ico--sm")}Please agree to the terms and conditions to continue.</small>
-          <div class="row" style="margin-top:24px"><button class="bw-btn bw-btn--primary" type="submit">Subscribe and pay £61.99</button><a class="bw-btn bw-btn--outline" href="#/account/subscriptions">Cancel</a></div>
+          <div class="row" style="margin-top:24px"><button class="bw-btn bw-btn--primary" type="submit" id="sub-btn">${subBtn("annual")}</button><a class="bw-btn bw-btn--outline" href="#/account/subscriptions">Cancel</a></div>
         </div></section>
-        ${notes([["01", "Same content as today's upgrade page, ordered as numbered steps and using saved address and payment by default so the form is much shorter."]])}
+        ${notes([["01", "Ordered as numbered steps. The miniature is chosen when claiming the reward, not here. Uses saved address and payment by default so the form is much shorter."]])}
       </form>`
     });
   }
@@ -1324,7 +1467,7 @@
         <h3>Jump to</h3>
         <div class="proto__links">
           <a href="#/">Hub (current state)</a><a href="#/sign-in">Single sign-on</a><a href="#/account/details">My Details</a>
-          <a href="#/account/subscriptions">My Subscriptions</a><a href="#/account/subscriptions/upgrade">· Switch to annual</a><a href="#/account/subscriptions/payment">· Payment details</a>
+          <a href="#/account/subscriptions">My Subscriptions</a><a href="#/account/subscriptions/subscribe" data-action="proto-subscribe">· Subscribe (first time)</a><a href="#/account/subscriptions/upgrade">· Switch to annual</a><a href="#/account/subscriptions/payment">· Payment details</a>
           <a href="#/account/subscriptions/history">· Payment history</a><a href="#/account/subscriptions/cancel">· Cancel</a>
           <a href="#/account/library">My Library</a><a href="#/account/redeem">Redeem a Code</a>
         </div>
@@ -1344,13 +1487,14 @@
     const { path, q } = parse(); navScrim(false);
     // Prototype: account pages open directly; arriving signed out just signs the persona in.
     if (path.startsWith("account") && !S.signedIn) { S.signedIn = true; save(); }
-    if (path !== lastPath) { ui.upgradeDone = false; ui.cancelDone = false; if (path !== "account/redeem") ui.redeem = null; }
+    if (path !== lastPath) { ui.subDone = null; ui.upgradeDone = false; ui.cancelDone = false; if (path !== "account/redeem") ui.redeem = null; }
     const routes = {
       "": () => S.signedIn ? hubSignedIn() : hubSignedOut(),
       "sign-in": () => signIn(q),
       "account/details": details,
       "account/subscriptions": subscriptions,
       "account/subscriptions/payment": subsPayment,
+      "account/subscriptions/subscribe": () => subsSubscribe(q),
       "account/subscriptions/upgrade": subsUpgrade,
       "account/subscriptions/history": subsHistory,
       "account/subscriptions/cancel": subsCancel,
@@ -1462,11 +1606,19 @@
     "confirm-cancel"() { S.cancelled = true; save(); ui.cancelDone = true; lastPath = parse().path; render(); },
     "resubscribe"() { S.cancelled = false; S.lapsed = false; save(); rerender(); toast("Welcome back! Your Warhammer+ subscription will continue"); },
     "paypal"() { S.pay = { brand: "PayPal" }; save(); paymentUpdated(); },
-    "apply-upgrade-code"() {
-      const v = ($("#up-code").value || "").toUpperCase().replace(/[\s-]/g, ""), m = $("#up-code-msg");
-      if (v === "PROMO10") { m.style.color = "var(--success)"; m.textContent = "Code applied: 10% off your next renewal."; }
-      else { m.style.color = "var(--error)"; m.textContent = v ? "That code isn't valid for this subscription." : "Enter a code first."; }
+    "apply-sub-code"() {
+      const f = codeForm(), i = $("#sub-code");
+      if (f.dataset.code) { i.value = ""; setSubCode(""); i.focus(); return; } // Remove
+      const v = i.value.toUpperCase().replace(/[\s-]/g, ""), c = CODES[v];
+      const err = !v ? "Enter a code first." : !c ? "We don't recognise that code. Check it and try again." : c.type === "error" ? c.msg
+        : c.type === "currency" ? "This voucher is for a different region." : c.type === "book" ? 'This code unlocks a book. <a href="#/account/redeem">Redeem it here</a> instead.' : "";
+      if (err) { setErr("sub-code", err); i.focus(); return; }
+      const annual = f.querySelector("[name=sub-plan][value=annual]");
+      if (c.type === "plus" && annual) annual.checked = true; // vouchers are for 12 months
+      i.value = v; setSubCode(c.type === "plus" ? "gift" : "promo");
     },
+    // Jump to link: shows the page as someone without a subscription
+    "proto-subscribe"() { Object.assign(S, { signedIn: true, subscribed: false, cancelled: false, lapsed: false }); save(); if (parse().path === "account/subscriptions/subscribe") rerender(); else location.hash = "#/account/subscriptions/subscribe"; },
     "proto-toggle"(el) { const p = $("#proto-panel"); p.hidden = !p.hidden; el.setAttribute("aria-expanded", String(!p.hidden)); },
     "proto-set"(el) {
       const k = el.dataset.key; let v = el.dataset.v;
@@ -1475,7 +1627,7 @@
       else if (k === "rewards") { S.rewards = v === "notyet" ? "notyet" : "eligible"; S.rewardChoice = v === "claimed" ? (S.rewardChoice || YEAR6_OPTIONS[0]) : null; }
       else if (k === "library") { S.owned = v === "empty" ? [] : DEFAULT_OWNED.slice(); Object.assign(lib, { tab: "owned", justAdded: null, sys: "all", sort: "title-asc", q: "" }); }
       else S[k] = v;
-      if (k === "subscribed" && !v) { S.cancelled = false; S.lapsed = false; }
+      if (k === "subscribed") { if (S.fresh) { S.fresh = false; S.payments = defaults().payments; } if (!v) { S.cancelled = false; S.lapsed = false; } }
       save();
       if (k === "signedIn" && !v && parse().path.startsWith("account")) { location.hash = "#/"; return; }
       rerender();
@@ -1573,35 +1725,51 @@
       closeModal(); rerender(); toast(esc(r.title));
     },
     upgrade(f) {
+      demoComplete();
+      if ($("#sub-code").value.trim() && !f.dataset.code) {
+        if ($("#sub-code").getAttribute("aria-invalid") !== "true") setErr("sub-code", "Select Apply to use this code, or clear the box to continue.");
+        $("#sub-code").focus(); return;
+      }
       if (!$("#up-terms").checked) { $("#up-terms-err").hidden = false; $("#up-terms").focus(); return; }
+      const code = f.dataset.code, paid = subDue("annual", code);
       const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Processing…';
       setTimeout(() => {
-        S.plan = "annual"; S.payments.unshift({ date: "2026-12-18", desc: "Warhammer+ Annual", amount: 61.99, status: "Paid" }); save();
-        ui.upgradeDone = true; lastPath = parse().path; render();
+        S.plan = "annual"; S.payments.unshift({ date: "2026-12-18", desc: "Warhammer+ Annual", amount: paid, status: code === "gift" ? "Gift voucher" : "Paid" }); save();
+        ui.upgradeDone = { paid, code }; lastPath = parse().path; render();
       }, 1000);
     },
     payment(f) {
-      const v = id => $("#" + id).value.trim(), num = digits(v("pc-num")), brand = cardBrand(num), ax = brand === "American Express";
-      const [mm, yy] = v("pc-exp").split("/"), now = new Date();
-      const expOk = /^\d\d\/\d\d$/.test(v("pc-exp")) && +mm >= 1 && +mm <= 12, past = expOk && new Date(2000 + +yy, +mm, 1) <= now;
-      const errs = {
-        "pc-name": v("pc-name") ? "" : "Enter the name on your card.",
-        "pc-num": !num ? "Enter your card number." : num.length === (ax ? 15 : 16) ? "" : "Check your card number. It looks too short.",
-        "pc-exp": !v("pc-exp") ? "Enter the expiry date." : !expOk ? "Enter the date as MM/YY." : past ? "This card has expired." : "",
-        "pc-cvv": digits(v("pc-cvv")).length === (ax ? 4 : 3) ? "" : `Enter the ${ax ? 4 : 3}-digit code.`
-      };
-      if (!$("#pay-addr").hidden) Object.assign(errs, {
-        "ad-name": v("ad-name") ? "" : "Enter your full name.", "ad-line1": v("ad-line1") ? "" : "Enter the first line of your address.",
-        "ad-city": v("ad-city") ? "" : "Enter a town or city.", "ad-postcode": v("ad-postcode") ? "" : "Enter a postcode."
-      });
-      Object.entries(errs).forEach(([id, msg]) => setErr(id, msg));
+      demoComplete();
+      showErrors({ ...cardErrors(), ...billingErrors() });
       const bad = f.querySelector("[aria-invalid=true]"); if (bad) { bad.focus(); return; }
+      const newAddr = readNewAddress(), pay = readCard();
       const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Saving…';
       setTimeout(() => {
         if (!f.isConnected) return; // customer left the page
-        S.pay = { brand: brand || "Card", last4: num.slice(-4), exp: `${mm}/20${yy}` }; save();
+        if (newAddr) S.addresses.push(newAddr);
+        S.pay = pay; save();
         paymentUpdated();
       }, 800);
+    },
+    subscribe(f) {
+      demoComplete();
+      const card = f.querySelector("[name=sub-pay]:checked").value === "card", plan = f.querySelector("[name=sub-plan]:checked").value;
+      const codeErr = DEMO_ADDRESS_FILL && $("#sub-code").getAttribute("aria-invalid") === "true" && $("#sub-code").value.trim();
+      $$("[aria-invalid=true]", f).forEach(i => { if (!codeErr || i.id !== "sub-code") setErr(i.id, ""); });
+      showErrors({ ...billingErrors(), ...(card ? cardErrors() : {}) });
+      if (!codeErr) setErr("sub-code", $("#sub-code").value.trim() && !f.dataset.code ? "Select Apply to use this code, or clear the box to continue." : "");
+      const terms = $("#up-terms").checked; $("#up-terms-err").hidden = terms;
+      const bad = f.querySelector("[aria-invalid=true]") || (terms ? null : $("#up-terms")); if (bad) { bad.focus(); return; }
+      const newAddr = readNewAddress(), pay = card ? readCard() : { brand: "PayPal" }, code = f.dataset.code, paid = subDue(plan, code);
+      const btn = $("#sub-btn"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Processing…';
+      setTimeout(() => {
+        if (!f.isConnected) return;
+        const record = { date: SUB_PLANS[plan].date, desc: PLANS[plan].name, amount: paid, status: code === "gift" ? "Gift voucher" : "Paid" };
+        if (newAddr) S.addresses.push(newAddr);
+        Object.assign(S, { payments: S.lapsed ? [record, ...S.payments] : [record], subscribed: true, lapsed: false, cancelled: false, plan, pay, rewards: "notyet", rewardChoice: null, fresh: true });
+        save(); ui.subDone = { paid, code }; lastPath = parse().path; render();
+        window.scrollTo(0, 0); $("#main").focus({ preventScroll: true });
+      }, 1000);
     }
   };
 
@@ -1623,7 +1791,9 @@
   document.addEventListener("click", e => {
     const form = e.target.closest("form[data-form=address]");
     if (form && e.target.matches("input.bw-input")) demoFillAddress(form);
-    const pay = e.target.closest("form[data-form=payment]");
+    const pay = e.target.closest("form[data-form=payment],form[data-form=subscribe],form[data-form=upgrade]");
+    // Presentation aid: clicking the empty code box fills in the sample gift voucher
+    if (pay && DEMO_ADDRESS_FILL && e.target.id === "sub-code" && !e.target.value) { e.target.value = "WHPLUSGIFT"; setErr("sub-code", ""); }
     if (pay && e.target.matches("input[id^=pc-]")) demoFillCard(pay);
     if (pay && e.target.matches("input[id^=ad-]")) demoFillAddress(pay);
   });
@@ -1647,13 +1817,19 @@
   });
   document.addEventListener("change", e => {
     if (e.target.closest("form[data-form=personal]")) personalDirty();
-    if (e.target.id === "pay-def") $("#pay-addr").hidden = e.target.checked;
+    if (e.target.name === "sub-plan" && e.target.value === "monthly" && $("form[data-form=subscribe]").dataset.code === "gift") {
+      $("#sub-code").value = ""; setSubCode(""); setErr("sub-code", "We've removed your gift voucher because it only covers the annual plan.");
+    }
+    if (e.target.name === "sub-plan" || e.target.name === "sub-pay") updateSubscribe();
+    if (e.target.name === "pay-bill") $("#pay-addr").hidden = e.target.value !== "new";
     if (e.target.name === "fs-sort" || e.target.name === "fs-sys") libSheetCount();
     if (e.target.id === "lib-sort") { lib.sort = e.target.value; $("#lib-results").innerHTML = libraryResults(); $("#lib-sort")?.focus(); }
     if (e.target.id === "up-terms" && e.target.checked) $("#up-terms-err").hidden = true;
     if (e.target.id === "del-ok" && e.target.checked) $("#del-err").hidden = true;
   });
   document.addEventListener("keydown", e => {
+    // Enter in the promo code box applies the code rather than submitting the whole form
+    if (e.key === "Enter" && e.target.id === "sub-code") { e.preventDefault(); actions["apply-sub-code"](); return; }
     if (e.key === "Escape") {
       if ($("#modal")) { closeModal(); return; }
       if ($("#drawer") && !$("#drawer").hidden) { $("#drawer").hidden = true; return; }

@@ -742,7 +742,7 @@ html.is-locked .reward-prompt{margin-right:var(--sbw,0px)}
 .crumbs--panel{margin-bottom:var(--space-8)}
 
 /* Payment details: card fields */
-form[data-form=payment] .fields{max-width:440px}
+form[data-form=payment] .fields,form[data-form=subscribe] .fields{max-width:440px}
 .pay-fields{grid-template-columns:1fr 1fr}
 .pay-num{position:relative}
 .pay-num .bw-input{padding-right:150px}
@@ -755,3 +755,79 @@ form[data-form=payment] .fields{max-width:440px}
 
 /* Manage opens a bottom drawer on mobile, so no dropdown chevron */
 @media (max-width:640px){.plan-top__btn .ico{display:none}}
+
+/* Payment details: billing address choices */
+.pay-bill{border:0;padding:0;margin:24px 0 0;min-width:0;max-width:440px}
+.pay-bill .pay-addr__h{padding:0;margin:0 0 12px}
+.pay-opt{display:flex;gap:12px;align-items:flex-start;padding:16px;background:var(--paper);border:1px solid var(--line-strong);border-radius:var(--radius-sm);font-size:14px;line-height:20px;cursor:pointer}
+.pay-opt + .pay-opt{margin-top:8px}
+.pay-opt:hover{border-color:var(--ink-muted)}
+.pay-opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.pay-opt input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--ink);flex:none}
+.pay-opt strong{display:block;font-weight:500}
+.pay-opt__label,.pay-opt__addr{display:block;color:var(--ink-muted)}
+.pay-opt + .pay-addr{margin-top:20px}
+
+/* Plan cards (non-subscribers) */
+.plan-card{display:flex;flex-direction:column;align-items:flex-start;border:2px solid transparent}
+.plan-card--best{border-color:var(--ink);background:var(--paper)}
+.plan-card__name{font:500 24px/30px var(--font-sans);letter-spacing:-.015em;margin:12px 0 0}
+.plan-card__price{font:500 48px/56px var(--font-sans);letter-spacing:-.02em;margin:4px 0 0}
+.plan-card__price span{font-size:20px;letter-spacing:0;color:var(--ink-muted)}
+.plan-card__note{margin:8px 0 0;color:var(--ink-muted)}
+.plan-card__note strong{display:inline;font-weight:500;color:var(--ink)}
+.plan-card__list{list-style:none;padding:20px 0 0;margin:20px 0 24px;border-top:1px solid var(--line-strong);width:100%;font-size:15px;line-height:22px}
+.plan-card__list li{display:flex;gap:10px;align-items:flex-start}
+.plan-card__list li + li{margin-top:10px}
+.plan-card__list .ico{flex:none;margin-top:3px}
+.plan-card__list strong{display:inline;font-weight:600}
+.plan-card .bw-btn{margin-top:auto}
+@media (max-width:640px){.plan-card__label--empty{display:none}.plan-card__label--empty + .plan-card__name{margin-top:0}.plan-card__price{font-size:40px;line-height:48px}.plan-card .bw-btn{width:100%;justify-content:center}}
+
+/* What's included: icon beside the text on mobile, to keep six cards short */
+.benefits .benefit p{margin-top:8px}
+@media (max-width:640px){.benefits .benefit{flex-direction:row;gap:16px}.benefits .ico-box{flex:none;margin:0}.benefits .benefit p{margin-top:4px}}
+
+/* First-time subscribe page */
+.sub-step{margin-top:16px}
+.sub-step .pay-bill{margin-top:0}
+.sub-plans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sub-plans .pay-opt + .pay-opt,.sub-pay .pay-opt + .pay-opt{margin-top:0}
+.sub-plan > span{display:flex;flex-direction:column;min-width:0;flex:1}
+.sub-plan__top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sub-plan strong{font-size:16px;line-height:22px}
+.sub-plan__label{font-size:12px;line-height:20px}
+.sub-plan__price{font:500 28px/36px var(--font-sans);letter-spacing:-.015em;margin:2px 0 4px}
+.sub-plan__price small{font-size:15px;letter-spacing:0;color:var(--ink-muted)}
+.sub-reward{display:flex;gap:20px;align-items:center;margin-top:20px;padding-top:20px;border-top:1px solid var(--line-strong)}
+.sub-reward img{width:120px;height:120px;object-fit:contain;flex:none}
+.sub-reward h3{font:500 16px/24px var(--font-sans);margin:0}
+.sub-reward p{font-size:14px;line-height:21px;color:var(--ink-muted);margin-top:4px}
+.sub-reward strong{display:inline;font-weight:500;color:var(--ink)}
+.sub-pay{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:440px}
+.sub-card{margin-top:20px}
+.sub-code{max-width:440px}
+.sub-code .row{flex-wrap:nowrap}
+.sub-code .bw-input{text-transform:uppercase}
+.sub-code__ok{display:flex;gap:6px;align-items:flex-start;font-size:14px;line-height:20px;color:var(--success);margin:0}
+.sub-code__ok[hidden]{display:none}
+.sub-code__ok .ico{flex:none;margin-top:2px}
+@media (max-width:640px){
+  form[data-form=subscribe] .step{display:block}
+  form[data-form=subscribe] .step__n{display:inline-block;margin-bottom:12px}
+  .sub-plans,.sub-pay{grid-template-columns:1fr}
+  .sub-pay{gap:8px}
+  .sub-reward{gap:16px;align-items:flex-start}
+  .sub-reward img{width:88px;height:88px}
+  form[data-form=subscribe] .step:last-of-type .row .bw-btn{width:100%;justify-content:center}
+}
+
+/* Mobile: keep space between the end of an account page and the footer */
+@media (max-width:640px){.acct{padding-bottom:var(--space-12)}}
+
+/* Terms error sits outside a field, so it needs the error styling too */
+#up-terms-err:not([hidden]){display:flex;gap:6px;align-items:flex-start;color:var(--error);font-size:14px;line-height:20px}
+
+/* Confirmation messages: short paragraphs */
+.success-hero p:has(+ p){margin-bottom:0}
+.success-hero p + p{margin-top:12px}
