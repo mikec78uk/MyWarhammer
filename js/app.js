@@ -206,6 +206,8 @@
   const APP_PAGES = { ios: "https://apps.apple.com/gb/developer/games-workshop-limited/id1518657692", android: "https://play.google.com/store/apps/developer?id=Games+Workshop+Limited" };
   const appsGroup = () => { const d = device(); return `<section class="gn__group"><h3>Warhammer Apps</h3><div class="gn-apps"><p class="gn-card__desc">Rules, army building, painting guides and audiobooks.</p>
       <div class="store-badges">${(d === "desktop" ? ["ios", "android"] : [d]).map(st => `<a class="store-badge" href="${APP_PAGES[st]}" target="_blank" rel="noopener" aria-label="${STORES[st].name}: see all Warhammer apps (opens in a new tab)">${badgeInner(st)}</a>`).join("")}</div></div></section>`; };
+  // Shared by the global navigation and the signed-out landing page
+  const exploreGroups = () => `<div class="gn__groups">${EXPLORE.map(g => `<section class="gn__group gn__group--${g.items.length}"><h3>${g.title}</h3><ul>${g.items.map(exploreCard).join("")}</ul></section>`).join("")}${appsGroup()}</div>`;
   // Which account link to mark as current
   const navActive = () => { const { path } = parse(); return path === "" ? "hub" : path.startsWith("account/") ? path.split("/")[1] : null; };
 
@@ -237,7 +239,7 @@
         </nav>
         <nav class="gn__explore" aria-labelledby="gn-h">
           <h2 class="t-title" id="gn-h">Explore Warhammer</h2>
-          <div class="gn__groups">${EXPLORE.map(g => `<section class="gn__group gn__group--${g.items.length}"><h3>${g.title}</h3><ul>${g.items.map(exploreCard).join("")}</ul></section>`).join("")}${appsGroup()}</div>
+          ${exploreGroups()}
           <span class="bw-note note-inline"><b>G1</b><span>Final list, descriptions, logo files and URLs TBC.</span></span>
         </nav>
       </div>
@@ -323,12 +325,12 @@
 
     <section class="wrap hub-sec" aria-labelledby="eco-h">
       <div class="sec-head"><div><p class="t-label faint">The Warhammer ecosystem ${pin("03")}</p><h2 id="eco-h" class="t-title" style="margin-top:4px">Explore the world of Warhammer</h2><p>One sign-in works across the stores, apps, shows and stories below.</p></div></div>
-      <div class="grid grid-4">${PROPERTIES.map(p => propTile(p)).join("")}</div>
+      <div class="explore-page">${exploreGroups()}</div>
     </section>
 
     <section class="wrap hub-sec">
       <div class="band">
-        <div><h2 class="t-title">Ready to pick up where you left off?</h2><p>Sign in with your Warhammer account, or create one in under a minute.</p></div>
+        <div><h2 class="t-title">Let's continue the fight</h2><p>Sign in with your Warhammer account, or create one in under a minute.</p></div>
         <div class="row"><a class="bw-btn bw-btn--primary" href="#/sign-in">Sign in</a><a class="bw-btn bw-btn--outline" href="#/sign-in?mode=create">Create an account</a></div>
       </div>
       ${notes([

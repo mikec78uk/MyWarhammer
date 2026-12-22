@@ -895,3 +895,15 @@ html:has(#gn:not([hidden])) .reward-prompt{display:none}
 .gn-apps{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px 24px;padding:20px;border-radius:var(--radius-md);background:#fff}
 .gn-apps .gn-card__desc{margin:0}
 @media (max-width:640px){.gn-apps{padding:16px}}
+
+/* Explore Warhammer on the landing page: same cards as the menu, grey because the page is white */
+.explore-page .gn-card,.explore-page .gn-apps{background:var(--wash)}
+.explore-page .gn-card__logo img{mix-blend-mode:multiply}
+/* Signed-out mobile header also holds Sign in, so the language selector drops its icons to fit */
+@media (max-width:640px){
+  .gh__right:has(.gh__signin) .gh__lang .ico{display:none}
+  .gh__right:has(.gh__signin) .gh__lang{padding:8px 6px}
+  .gh__signin{padding-left:12px;padding-right:12px}
+  .gh__brand{gap:8px;min-width:0}
+}
+@media (max-width:359px){.gh__in:has(.gh__signin) .gh__brand span{display:none}}
