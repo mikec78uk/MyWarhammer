@@ -712,3 +712,17 @@ html.is-locked .reward-prompt{margin-right:var(--sbw,0px)}
   .sub-cancel .card__head h2{font-size:20px;line-height:26px}
   .card.danger-zone.sub-cancel,.two-col--single .card.danger-zone{margin-bottom:var(--space-8)}
 }
+/* ---------- My Subscriptions: plan summary with Manage menu ---------- */
+.plan-top__status{font:500 14px/20px var(--font-sans);color:var(--ink-muted)}
+.plan-top__status--active{color:var(--success)}
+.plan-top__name{font:500 40px/46px var(--font-sans);letter-spacing:-.01em;color:var(--ink);margin:4px 0 0}
+.plan-top__summary{font-size:16px;line-height:24px;color:var(--ink);margin-top:12px}
+.plan-top__acts{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:24px}
+.plan-top__manage{position:relative}
+.plan-top__btn .ico{transition:transform .2s}
+.plan-top__btn[aria-expanded="true"] .ico{transform:rotate(180deg)}
+.dd--manage{left:0;top:calc(100% + 8px);z-index:30;width:320px;max-width:calc(100vw - 32px);padding:8px}
+.dd--manage .menu-item{padding:12px}
+.dd--manage .menu-list + .menu-list{margin-top:8px;padding-top:8px;border-top:1px solid var(--line-soft)}
+@media (max-width:640px){.plan-top__name{font-size:30px;line-height:36px}}
+@media (prefers-reduced-motion:reduce){.plan-top__btn .ico{transition:none}}

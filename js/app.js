@@ -819,26 +819,20 @@
     if (!S.subscribed) return subsSell();
     const plan = PLANS[S.plan], prov = PROVIDERS[S.provider], web = S.provider === "web";
     const status = subStatus(), isPlus = true;
-    const tag = { active: '<span class="tag tag--success">Active</span>', cancelled: '<span class="tag tag--error">Cancelled</span>', lapsed: '<span class="tag">Expired</span>' }[status];
-    // [icon, label, href, action, external]
-    let actions = [];
-    if (status !== "lapsed") {
-      if (web) {
-        actions = [
-          ["card", "Update payment information", "#/account/subscriptions/payment"],
-          ...(S.plan !== "annual" && status === "active" ? [["arrowRight", "Switch to annual", "#/account/subscriptions/upgrade"]] : []),
-          ["history", "Payment history", "#/account/subscriptions/history"],
-          ["ticket", "Redeem a gift voucher or promo code", null, "open-voucher"]
-        ];
-      } else {
-        actions = [["phoneApp", `Find out more about ${prov.device} subscriptions`, prov.help, null, true]];
-      }
-    }
-    const actionHtml = ([i, l, h, a, x]) => x ? `<a class="menu-item" href="${h}" target="_blank" rel="noopener">${ico(i)}<span>${l}</span><span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens in a new tab)</span></a>`
-      : h ? `<a class="menu-item" href="${h}">${ico(i)}<span>${l}</span></a>` : `<button class="menu-item" data-action="${a}">${ico(i)}<span>${l}</span></button>`;
-    const statusRow = status === "lapsed" ? `<dt>Ended</dt><dd>20 November 2026</dd>`
-      : status === "cancelled" ? `<dt>Access ends</dt><dd>${nextBilling()}</dd>`
-      : web ? `<dt>Next payment</dt><dd>${nextBilling()} · renews automatically</dd>` : `<dt>Renewal</dt><dd>Managed by ${prov.name}</dd>`;
+    const label = { active: "Active", cancelled: "Cancelled", lapsed: "Expired" }[status];
+    // Manage menu, in groups separated by dividers. [label, href, action, external]
+    let groups = [];
+    if (status !== "lapsed") groups = web ? [
+      [["Update payment information", "#/account/subscriptions/payment"], ["View payment history", "#/account/subscriptions/history"]],
+      [["Redeem Warhammer+ gift voucher", null, "open-voucher"]],
+      ...(S.plan !== "annual" && status === "active" ? [[["Switch to annual", "#/account/subscriptions/upgrade"]]] : [])
+    ] : [[[`Find out more about ${prov.device} subscriptions`, prov.help, null, true]]];
+    const itemHtml = ([l, h, a, x]) => x ? `<a class="menu-item" href="${h}" target="_blank" rel="noopener"><span>${l}</span><span class="ext" aria-hidden="true"></span><span class="sr-only"> (opens in a new tab)</span></a>`
+      : h ? `<a class="menu-item" href="${h}"><span>${l}</span></a>` : `<button class="menu-item" data-action="${a}"><span>${l}</span></button>`;
+    const amount = plan.price.split(" ")[0];
+    const summary = status === "lapsed" ? "Ended on 20 November 2026"
+      : status === "cancelled" ? `Access ends on ${nextBilling()}`
+      : web ? `Next payment: ${amount} on ${nextBilling()} from Visa ending 4242` : `Renewal managed by ${prov.name}`;
 
     let banner = "";
     if (status === "lapsed") banner = alertBox("info", "Your subscription is no longer active", `<span>Resubscribe to get Warhammer+ back, including Warhammer TV, the Vault and your subscriber rewards.</span><div class="row" style="margin-top:12px">${ext(URLS.plus, "Resubscribe now", "bw-btn bw-btn--primary bw-btn--sm")}</div>`);
@@ -857,24 +851,17 @@
       intro: "Manage your subscriptions, payments and subscriber rewards.",
       body: `<div class="stack-lg">
       ${banner}
-      <section class="card plan" aria-labelledby="plan-h">
-        <div class="plan__main">
-          ${ph(isPlus ? "WH+" : "40K APP", "", "plan__logo")}
-          <div style="flex:1;min-width:0">
-            <div class="row" style="margin-bottom:8px"><h2 id="plan-h" class="t-title">${plan.name}</h2>${tag} ${pin("01")}</div>
-            <dl class="kv" style="margin:16px 0 0">
-              <dt>Price</dt><dd>${plan.price} · ${plan.billed.toLowerCase()}</dd>
-              ${statusRow}
-              <dt>Billed through</dt><dd class="row" style="gap:8px">${web ? `${ico("card", "ico--sm")}Visa ending 4242` : `${ico("phoneApp", "ico--sm")}${prov.name}`}</dd>
-              ${isPlus ? `<dt>Member since</dt><dd>${rewardsOk() ? "March 2021 · Year 6 rewards" : unlock().since + " · rewards from " + unlock().date}</dd>` : ""}
-            </dl>
-            ${status === "cancelled" && web ? `<div class="row" style="margin-top:24px"><button class="bw-btn bw-btn--primary" data-action="resubscribe">Resubscribe</button></div>` : ""}
+      <section class="plan-top" aria-labelledby="plan-h">
+        <p class="plan-top__status plan-top__status--${status}"><span class="sr-only">Status: </span>${label}</p>
+        <h2 id="plan-h" class="plan-top__name">${plan.name} ${pin("01")}</h2>
+        <p class="plan-top__summary">${summary}</p>
+        ${groups.length ? `<div class="plan-top__acts">
+          <div class="plan-top__manage">
+            <button class="bw-btn bw-btn--secondary plan-top__btn" data-action="toggle-menu" data-menu="dd-manage" data-noscrim aria-expanded="false" aria-controls="dd-manage">Manage<span class="sr-only"> subscription</span>${ico("chevDown", "ico--sm")}</button>
+            <nav class="dd dd--manage" id="dd-manage" aria-label="Manage subscription" hidden>${groups.map(g => `<ul class="menu-list">${g.map(a => `<li>${itemHtml(a)}</li>`).join("")}</ul>`).join("")}</nav>
           </div>
-        </div>
-        ${actions.length ? `<nav class="plan__actions" aria-label="Manage subscription">
-          <p class="t-label faint" style="padding:0 12px 8px">Manage ${pin("02")}</p>
-          <ul class="menu-list">${actions.map(a => `<li>${actionHtml(a)}</li>`).join("")}</ul>
-        </nav>` : ""}
+          ${status === "cancelled" && web ? `<button class="bw-btn bw-btn--primary" data-action="resubscribe">Resubscribe</button>` : ""}${pin("02")}
+        </div>` : ""}
       </section>
       ${upsell}
       ${isPlus ? rewardsSection(status) : ""}
@@ -1363,7 +1350,7 @@
     "toggle-menu"(el) {
       const id = el.dataset.menu, d = $("#" + id), open = el.getAttribute("aria-expanded") === "true";
       closeMenus(id); el.setAttribute("aria-expanded", String(!open)); d.hidden = open;
-      navScrim(!open);
+      navScrim(!open && !("noscrim" in el.dataset));
       if (!open) { const f = d.querySelector('[aria-current="true"]') || d.querySelector("a,button"); f && f.focus(); if (f && d.querySelector(".locales")) f.scrollIntoView({ block: "center" }); }
     },
     "open-drawer"() { $("#drawer").hidden = false; $("#drawer .icon-btn").focus(); },
@@ -1414,7 +1401,7 @@
     "lib-clear"() { lib.q = ""; const i = $("#lib-q"); i.value = ""; i.focus(); $("[data-action=lib-clear]").hidden = true; $("#lib-results").innerHTML = libraryResults(); },
     "lib-reset"() { Object.assign(lib, { q: "", sys: "all", limit: 24 }); rerender(); },
     "redeem-another"() { ui.redeem = null; rerender(); setTimeout(() => $("#rc-code") && $("#rc-code").focus()); },
-    "open-voucher"() { voucherModal(); },
+    "open-voucher"() { const m = $("[data-menu=dd-manage]"); closeMenus(); if (m) m.focus(); voucherModal(); },
     "open-gift"() { giftModal(); },
     "app-qr"(el) { appQrModal(el.dataset.app, el.dataset.store); },
     "reward-later"() { S.rewardPromptOff = true; save(); const p = $(".reward-prompt"); p && p.remove(); },
@@ -1593,7 +1580,8 @@
     if (e.key === "Escape") {
       if ($("#modal")) { closeModal(); return; }
       if ($("#drawer") && !$("#drawer").hidden) { $("#drawer").hidden = true; return; }
-      closeMenus();
+      const openBtn = $('[data-action=toggle-menu][aria-expanded="true"]');
+      closeMenus(); if (openBtn) openBtn.focus();
     }
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && e.target.closest && e.target.closest(".locales")) {
       e.preventDefault();
