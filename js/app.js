@@ -85,6 +85,8 @@
   S.provider = "web"; // only web billing is available for now; Apple/Google states are kept but hidden
   if (S.plan !== "monthly" && S.plan !== "annual") S.plan = "monthly"; // 40k App plan removed
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  // Every visit (new tab) starts with no saved addresses, so ones added in an earlier walkthrough don't carry over.
+  try { if (!sessionStorage.getItem("mw-visit")) { sessionStorage.setItem("mw-visit", "1"); S.addresses = []; save(); } } catch (e) {}
 
   let flash = null;          // one-off message shown on next render
   let lastPath = null;
@@ -181,60 +183,61 @@
   };
 
   /* ---------------- Global header ---------------- */
-  const propLinks = () => PROPERTIES.map(p => `
-    <a class="prop-link" href="${p.url}" ${p.url !== "#" ? 'target="_blank" rel="noopener"' : 'data-action="tbc"'}>
-      ${ph("Logo")}<span><strong>${p.name}</strong><small>${p.desc}</small></span>
-    </a>`).join("");
+  // Explore Warhammer, in the global navigation. url: null = destination to be confirmed.
+  const EXPLORE = [
+    { title: "Learn Warhammer", items: [
+      { logo: "academy.svg", size: [137, 48], name: "Warhammer Academy", desc: "Learn the hobby, step by step.", url: "https://academy.warhammer.com/" } ] },
+    { title: "Shop Warhammer", items: [
+      { logo: "warhammer-com.svg", size: [190, 16], name: "Warhammer.com", desc: "Shop miniatures, books and paints.", url: "https://www.warhammer.com/en-GB/home" },
+      { logo: "merch.png", size: [163, 42], name: "Officially Licensed Merchandise", desc: "Shop clothing, gifts and collectibles.", url: URLS.merch } ] },
+    { title: "Explore the Lore", items: [
+      { logo: "community.svg", size: [166, 40], name: "Warhammer Community", desc: "Daily news, reveals, rules previews and hobby blogs.", url: "https://www.warhammer-community.com" },
+      { logo: "tv.png", size: [108, 53], name: "Warhammer TV", desc: "Original animated series, Citadel Masterclasses and battle reports.", url: URLS.wtv },
+      { logo: "vault.svg", size: [170, 34], name: "Warhammer Vault", desc: "Digital lore, out-of-print campaign books and over 500 issues of White Dwarf.", url: URLS.vault } ] },
+    { title: "Visit Us", items: [
+      { logo: "stores.png", size: [163, 24], name: "Our Warhammer stores", desc: "See what our stores have to offer.", url: null },
+      { logo: "store-finder.png", size: [150, 39], name: "Store Finder", desc: "Find your nearest Warhammer store.", url: "https://www.warhammer.com/store-finder" },
+      { logo: "world.png", size: [166, 12], name: "Warhammer World", desc: "Visit the home of Warhammer.", url: "https://www.warhammer-world.com/" } ] }
+  ];
+  const exploreCard = c => `<li><a class="gn-card" ${c.url ? `href="${c.url}" target="_blank" rel="noopener"` : 'href="#" data-action="tbc"'}>
+      <span class="gn-card__logo"><img src="assets/nav/${c.logo}" alt="${c.name}" width="${c.size[0]}" height="${c.size[1]}"></span>
+      <span class="gn-card__desc">${c.desc}${c.url ? '<span class="sr-only"> (opens in a new tab)</span>' : ""}</span></a></li>`;
+  // Which account link to mark as current
+  const navActive = () => { const { path } = parse(); return path === "" ? "hub" : path.startsWith("account/") ? path.split("/")[1] : null; };
 
   function header() {
     const l = locale();
-    const acct = S.signedIn
-      ? `<button class="gh__avatar" data-action="toggle-menu" data-menu="dd-account" aria-expanded="false" aria-controls="dd-account" aria-label="Account menu for ${esc(S.user.first)} ${esc(S.user.last)}">
-           <span class="avatar">${esc(initials())}</span>${ico("chevDown", "ico--sm")}
-         </button>`
-      : `<a class="bw-btn bw-btn--sm gh__signin" href="#/sign-in">Sign in</a>`;
     return `
     <header class="gh" role="banner">
       <div class="wrap gh__in">
+        <button class="gh__menu" data-action="toggle-nav" aria-expanded="false" aria-controls="gn" aria-label="Menu">${ico("menu")}${ico("close")}</button>
         <a class="gh__brand" href="#/"><img src="assets/warhammer-logo-white.png" alt="Warhammer"><span>My Warhammer</span></a>
-        <nav class="gh__nav" aria-label="Warhammer properties">
-          <button class="gh__link" data-action="toggle-menu" data-menu="dd-props" aria-expanded="false" aria-controls="dd-props">Explore Warhammer ${ico("chevDown", "ico--sm")}</button>
-          ${pin("G1")}
-        </nav>
+        ${pin("G1")}
         <div class="gh__right">
           ${!S.signedIn ? "" : hasPlus()
             ? `<a class="gh__plus" href="#/account/subscriptions" title="Manage your subscription in My Subscriptions">${ico("star", "ico--sm")}Warhammer+ subscriber</a>`
-            : `<a class="gh__upgrade" href="#/account/subscriptions/subscribe">Upgrade to Warhammer+</a>`}
+            : `<a class="gh__upgrade" href="#/account/subscriptions">Upgrade to Warhammer+</a>`}
           <button class="gh__link gh__lang" data-action="toggle-menu" data-menu="dd-lang" aria-expanded="false" aria-controls="dd-lang" aria-label="Please select your country. Current: ${esc(l.region)} - ${esc(l.lang)}">${ico("globe", "ico--sm")}<span>${localeShort(l)}</span>${ico("chevDown", "ico--sm")}</button>
           <div class="dd dd--lang" id="dd-lang" hidden><p class="t-label faint" style="padding:8px 12px 4px">Please select your country</p><ul class="locales locales--list">${localeItems()}</ul></div>
           ${pin("G2")}
-          ${acct}
-          ${S.signedIn ? pin("G3") : ""}
-          <button class="gh__link gh__burger" data-action="open-drawer" aria-label="Open menu">${ico("menu")}</button>
+          ${S.signedIn ? "" : `<a class="bw-btn bw-btn--sm gh__signin" href="#/sign-in">Sign in</a>`}
         </div>
       </div>
-      <div class="dd dd--props" id="dd-props" hidden>
-        <div class="wrap">
-          <div class="sec-head"><div><p class="t-label faint">The Warhammer universe</p><h2 class="t-heading" style="margin-top:4px">Explore Warhammer</h2></div>
-          <span class="bw-note note-inline"><b>G1</b><span>Final list of ~12 properties, logos & URLs TBC.</span></span></div>
-          <div class="props-grid">${propLinks()}</div>
-        </div>
+      <div class="gn" id="gn" hidden>
+        <nav class="gn__acct" aria-label="My Warhammer account">
+          ${S.signedIn ? `<div class="gn__user"><span class="avatar">${esc(initials())}</span><span style="min-width:0"><strong>${esc(S.user.first)} ${esc(S.user.last)}</strong><small>${esc(S.user.email)}</small></span></div>
+          <ul class="menu-list">${NAV.map(n => navItem(n, navActive(), "menu-item")).join("")}</ul>`
+          : `<div class="gn__signin"><h2 class="t-heading">Your account</h2><p class="muted">Sign in to see your details, subscriptions and library.</p>
+            <a class="bw-btn bw-btn--primary bw-btn--block" href="#/sign-in">Sign in</a><a class="bw-btn bw-btn--outline bw-btn--block" href="#/sign-in?mode=create">Create an account</a></div>
+          <ul class="menu-list">${NAV.filter(n => n.id === "contact").map(n => navItem(n, null, "menu-item")).join("")}</ul>`}
+        </nav>
+        <nav class="gn__explore" aria-labelledby="gn-h">
+          <h2 class="t-title" id="gn-h">Explore Warhammer</h2>
+          <div class="gn__groups">${EXPLORE.map(g => `<section class="gn__group gn__group--${g.items.length}"><h3>${g.title}</h3><ul>${g.items.map(exploreCard).join("")}</ul></section>`).join("")}</div>
+          <span class="bw-note note-inline"><b>G1</b><span>Final list, descriptions, logo files and URLs TBC.</span></span>
+        </nav>
       </div>
-      ${S.signedIn ? `
-      <div class="dd dd--account" id="dd-account" hidden>
-        <div class="dd__head"><span class="avatar">${esc(initials())}</span><span style="min-width:0"><strong>${esc(S.user.first)} ${esc(S.user.last)}</strong><small>${esc(S.user.email)}</small></span></div>
-        <ul class="menu-list">${NAV.map(n => navItem(n, null, "menu-item")).join("")}</ul>
-      </div>` : ""}
-    </header>
-    <div class="drawer" id="drawer" hidden>
-      <div class="drawer__panel" role="dialog" aria-modal="true" aria-label="Menu">
-        <div class="drawer__head"><strong>Menu</strong><button class="icon-btn" data-action="close-drawer" aria-label="Close menu">${ico("close")}</button></div>
-        ${S.signedIn ? `<div class="drawer__sec"><div class="row" style="margin-bottom:8px"><span class="avatar">${esc(initials())}</span><span><strong>${esc(S.user.first)} ${esc(S.user.last)}</strong><br><small class="muted">${esc(S.user.email)}</small></span></div><ul class="menu-list">${NAV.map(n => navItem(n, null, "menu-item")).join("")}</ul></div>`
-                     : `<div class="drawer__sec"><a class="bw-btn bw-btn--primary bw-btn--block" href="#/sign-in">Sign in</a></div>`}
-        <div class="drawer__sec"><h2 class="t-label faint">Explore Warhammer</h2>${propLinks()}</div>
-        <div class="drawer__sec"><button class="menu-item" data-action="open-lang"><span class="flag" aria-hidden="true">${flag(l.code)}</span><span>${esc(l.region)} - ${esc(l.lang)}</span></button></div>
-      </div>
-    </div>`;
+    </header>`;
   }
 
   /* ---------------- Footer ---------------- */
@@ -1484,7 +1487,7 @@
     return { path: path.replace(/\/$/, ""), q: new URLSearchParams(qs || "") };
   }
   function render() {
-    const { path, q } = parse(); navScrim(false);
+    const { path, q } = parse(); navScrim(false); setNav(false, true);
     // Prototype: account pages open directly; arriving signed out just signs the persona in.
     if (path.startsWith("account") && !S.signedIn) { S.signedIn = true; save(); }
     if (path !== lastPath) { ui.subDone = null; ui.upgradeDone = false; ui.cancelDone = false; if (path !== "account/redeem") ui.redeem = null; }
@@ -1521,6 +1524,36 @@
   const scrimEl = Object.assign(document.createElement("div"), { className: "nav-scrim", hidden: true });
   document.body.append(scrimEl);
   function navScrim(on) { scrimEl.hidden = !on; }
+  // Global navigation: covers the page below the header. The rest of the page is inert while it is open.
+  // Opening and closing is animated with GSAP. Without it, or with reduced motion on, the panel just appears.
+  const navOpen = () => !!$("#gn") && $("[data-action=toggle-nav]").getAttribute("aria-expanded") === "true";
+  let navTl = null;
+  function navTimeline(gn, done) {
+    const mobile = window.matchMedia("(max-width:640px)").matches;
+    const white = $(".gn__acct", gn), grey = $(".gn__explore", gn);
+    // Grey is wider than white, so it stays hidden until white covers its starting point, then slides out from behind it.
+    return gsap.timeline({ defaults: { ease: "power3.out", duration: .45, force3D: true }, onReverseComplete: done })
+      .fromTo(white, { xPercent: -100 }, { xPercent: 0, duration: .5 }, 0)
+      .from($$(".gn__user,.gn__signin,.gn__acct li", gn), { x: -16, autoAlpha: 0, stagger: .02 }, .12)
+      .fromTo(grey, { visibility: "hidden" }, { visibility: "visible", duration: .001 }, .32) // hidden from the very first frame
+      .fromTo(grey, { x: -grey.offsetWidth - 24 }, { x: 0, duration: .6 }, .32)
+      .from($("#gn-h"), { x: -24, autoAlpha: 0 }, .5)
+      .from($$(".gn__group", gn), { x: mobile ? -16 : -32, autoAlpha: 0, stagger: .07 }, .54);
+  }
+  function setNav(on, instant) {
+    const gn = $("#gn"), btn = $("[data-action=toggle-nav]"); if (!gn) return;
+    const animate = !instant && window.gsap && !window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    const finish = () => { if (navTl) { navTl.revert(); navTl = null; } gn.hidden = true; lockScroll(false); };
+    if (on === navOpen()) { if (!on && navTl && !animate) finish(); return; }
+    if (on) closeMenus();
+    btn.setAttribute("aria-expanded", String(on));
+    $$("#app > *").forEach(x => { if (!x.matches(".gh")) x.inert = on; });
+    if (on) { const fresh = gn.hidden; gn.hidden = false; if (fresh) gn.scrollTop = 0; lockScroll(true); }
+    if (!animate) { if (!on) finish(); return; }
+    gsap.fromTo($$(".ico", btn), { rotation: on ? -90 : 90, scale: .6 }, { rotation: 0, scale: 1, duration: .4, ease: "back.out(2)", overwrite: true });
+    if (on) { if (!navTl) navTl = navTimeline(gn, finish); navTl.timeScale(1).play(); }
+    else if (navTl) navTl.timeScale(2).reverse(); else finish();
+  }
   function closeMenus(except) {
     $$("[data-action=toggle-menu]").forEach(b => { if (b.dataset.menu !== except) { b.setAttribute("aria-expanded", "false"); const d = $("#" + b.dataset.menu); d && (d.hidden = true); } });
     if (!except) navScrim(false);
@@ -1537,7 +1570,9 @@
 
   /* ---------------- Actions ---------------- */
   const actions = {
+    "toggle-nav"() { setNav(!navOpen()); },
     "toggle-menu"(el) {
+      setNav(false, true);
       // On mobile, menus marked data-sheet open as a drawer from the bottom instead of a dropdown
       if (el.dataset.sheet && window.matchMedia("(max-width:640px)").matches) {
         el.focus();
@@ -1550,10 +1585,8 @@
       navScrim(!open && !("noscrim" in el.dataset));
       if (!open) { const f = d.querySelector('[aria-current="true"]') || d.querySelector("a,button"); f && f.focus(); if (f && d.querySelector(".locales")) f.scrollIntoView({ block: "center" }); }
     },
-    "open-drawer"() { $("#drawer").hidden = false; $("#drawer .icon-btn").focus(); },
-    "close-drawer"() { $("#drawer").hidden = true; },
     "toggle-lhn"(el) { const l = $("#lhn"); const o = l.classList.toggle("lhn--open"); el.setAttribute("aria-expanded", String(o)); },
-    "open-lang"() { $("#drawer") && ($("#drawer").hidden = true); closeMenus(); langModal(); },
+    "open-lang"() { closeMenus(); langModal(); },
     "set-locale"(el) { S.locale = el.dataset.code; save(); closeModal(); rerender(); const l = locale(); toast(`Region set to ${esc(l.region)} – ${esc(l.lang)}`); },
     "open-cookies"() { cookieModal(); },
     "cookies-reject"() { S.cookies = { perf: false, func: false, target: false }; save(); closeModal(); toast("Only strictly necessary cookies will be used"); },
@@ -1562,7 +1595,7 @@
     "dismiss"(el) { el.closest(".alert").remove(); },
     "tbc"(el, e) { e.preventDefault(); toast("Destination to be defined", "error"); },
     "sign-out"() {
-      S.signedIn = false; save(); closeMenus();
+      S.signedIn = false; save(); closeMenus(); setNav(false);
       flash = { type: "success", title: "You've signed out", msg: "<span>See you soon. Sign in again any time to pick up where you left off.</span>" };
       location.hash === "#/" ? rerender() : (location.hash = "#/");
     },
@@ -1784,8 +1817,7 @@
     if (a && actions[a.dataset.action]) { if (a.tagName === "A" || a.type === "reset") e.preventDefault(); actions[a.dataset.action](a, e); return; }
     if (!e.target.closest(".dd") && !e.target.closest("[data-action=toggle-menu]")) closeMenus();
     if (e.target.id === "modal") closeModal();
-    if (e.target.id === "drawer") $("#drawer").hidden = true;
-    if (e.target.closest("#drawer a")) $("#drawer").hidden = true;
+    if (e.target.closest(".gh a[href]")) setNav(false);
   });
   // Close the prototype panel after using a Jump to link
   document.addEventListener("click", e => {
@@ -1837,7 +1869,7 @@
     if (e.key === "Enter" && e.target.id === "sub-code") { e.preventDefault(); actions["apply-sub-code"](); return; }
     if (e.key === "Escape") {
       if ($("#modal")) { closeModal(); return; }
-      if ($("#drawer") && !$("#drawer").hidden) { $("#drawer").hidden = true; return; }
+      if (navOpen()) { setNav(false); $("[data-action=toggle-nav]").focus(); return; }
       const openBtn = $('[data-action=toggle-menu][aria-expanded="true"]');
       closeMenus(); if (openBtn) openBtn.focus();
     }
