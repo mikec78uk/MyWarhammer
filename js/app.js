@@ -35,6 +35,12 @@
     { name: "Alex Morgan", line1: "12 Citadel Way", line2: "", city: "Nottingham", county: "Nottinghamshire", postcode: "NG7 2WS", country: "United Kingdom" },
     { name: "Alex Morgan", line1: "Studio 4, Foundry Lane", line2: "Holbeck", city: "Leeds", county: "West Yorkshire", postcode: "LS11 5QP", country: "United Kingdom" }
   ];
+  // PRESENTATION AID: clicking a card field on Payment details fills in the first of these that isn't the current card.
+  // Also switched off by DEMO_ADDRESS_FILL. These are published test numbers, not real cards.
+  const DEMO_CARDS = [
+    { name: "Alex Morgan", num: "5555 5555 5555 4444", exp: "09/29", cvv: "123" },
+    { name: "Alex Morgan", num: "4242 4242 4242 4242", exp: "08/28", cvv: "123" }
+  ];
   const defaults = () => ({
     signedIn: false,
     subscribed: true,
@@ -54,6 +60,7 @@
     addrDefault: "empty",
     owned: [],               // empty library by default; "Has books" loads DEFAULT_OWNED
     libDefault: "empty",
+    pay: { brand: "Visa", last4: "4242", exp: "08/2028" }, // or { brand: "PayPal" }. Full card numbers are never stored
     cookies: { perf: true, func: true, target: false },
     payments: [
       { date: "2026-11-20", desc: "Warhammer+ Monthly", amount: 6.99, status: "Paid" },
@@ -97,6 +104,7 @@
   const notes = list => `<aside class="notes-panel" aria-label="Notes for the team"><h2>Notes for the team</h2><div class="grid">${list.map(([n, t]) => `<div class="bw-note"><b>${n}</b><span>${t}</span></div>`).join("")}</div></aside>`;
   const ph = (label, style = "", cls = "") => `<div class="bw-ph ${cls}" style="${style}"><span>${label}</span></div>`;
   const nextBilling = () => S.plan === "annual" ? "18 December 2027" : "20 January 2027";
+  const payLabel = () => S.pay.brand === "PayPal" ? "PayPal" : `${S.pay.brand} ending ${S.pay.last4}`;
   const PLANS = {
     monthly: { name: "Warhammer+ Monthly", price: "£6.99 a month", billed: "Billed monthly" },
     annual: { name: "Warhammer+ Annual", price: "£61.99 a year", billed: "Billed annually" }
@@ -246,11 +254,11 @@
 
   function accountPage({ active, crumbs, title, intro, body, hideHead }) {
     const activeLabel = (NAV.find(n => n.id === active) || {}).label || "";
-    const crumbHtml = `<nav aria-label="Breadcrumb"><ol class="crumbs"><li><a href="#/">My Account</a></li>${crumbs.map((c, i) => i === crumbs.length - 1 ? `<li><span aria-current="page">${c[0]}</span></li>` : `<li><a href="${c[1]}">${c[0]}</a></li>`).join("")}</ol></nav>`;
+    const crumbHtml = `<nav aria-label="Breadcrumb"><ol class="crumbs${hideHead ? " crumbs--panel" : ""}"><li><a href="#/">My Account</a></li>${crumbs.map((c, i) => i === crumbs.length - 1 ? `<li><span aria-current="page">${c[0]}</span></li>` : `<li><a href="${c[1]}">${c[0]}</a></li>`).join("")}</ol></nav>`;
     return `<a class="skip" href="#main">Skip to content</a>${header()}
     <div class="wrap acct">
       <aside class="lhn" id="lhn">
-        <button class="bw-btn bw-btn--outline lhn__toggle" data-action="toggle-lhn" aria-expanded="false" aria-controls="lhn-nav"><span class="row">${ico("grid")}<span>My Account: <strong>${activeLabel}</strong></span></span>${ico("chevDown")}</button>
+        <button class="bw-btn bw-btn--outline lhn__toggle" data-action="toggle-lhn" aria-expanded="false" aria-controls="lhn-nav"><span class="row">${ico("grid")}<span>${activeLabel ? `<span class="sr-only">My Account: </span><strong>${activeLabel}</strong>` : "<strong>My Account</strong>"}</span></span>${ico("chevDown")}</button>
         <nav class="lhn__nav" id="lhn-nav" aria-label="My Account">
           <p class="t-label lhn__title">My Account ${pin("L1")}</p>
           <ul class="lhn__list">${NAV.map(n => navItem(n, active, "lhn__item")).join("")}</ul>
@@ -519,10 +527,20 @@
   }
   function field(id, label, value, o = {}) {
     return `<div class="bw-field ${o.span ? "span-2" : ""}"><label for="${id}">${label}${o.opt ? ' <span class="muted" style="font-weight:400">(optional)</span>' : ""}</label>
-      <input class="bw-input" id="${id}" name="${id}" value="${esc(value || "")}" ${o.ac ? `autocomplete="${o.ac}"` : ""} ${o.req ? 'required aria-required="true"' : ""} ${o.type ? `type="${o.type}"` : ""}>
+      <input class="bw-input" id="${id}" name="${id}" value="${esc(value || "")}" ${o.ac ? `autocomplete="${o.ac}"` : ""} ${o.req ? 'required aria-required="true"' : ""} ${o.type ? `type="${o.type}"` : ""} ${o.num ? 'inputmode="numeric"' : ""} ${o.ph ? `placeholder="${o.ph}"` : ""}>
       <small class="bw-field__error" id="${id}-err" hidden></small></div>`;
   }
 
+  // Used by the address modal and by billing address on Payment details
+  function addressFields(a) {
+    return `${field("ad-name", "Full name", a.name, { span: true, ac: "name", req: true })}
+      <div class="bw-field span-2"><label for="ad-country">Country</label><select class="bw-input" id="ad-country" autocomplete="country-name">${["United Kingdom", "Ireland", "United States", "Canada", "Australia", "New Zealand", "France", "Germany", "Spain", "Italy"].map(c => `<option${c === a.country ? " selected" : ""}>${c}</option>`).join("")}</select></div>
+      ${field("ad-line1", "Address line 1", a.line1, { span: true, ac: "address-line1", req: true })}
+      ${field("ad-line2", "Address line 2", a.line2, { span: true, ac: "address-line2", opt: true })}
+      ${field("ad-city", "Town / city", a.city, { ac: "address-level2", req: true })}
+      ${field("ad-county", "County", a.county, { ac: "address-level1", opt: true })}
+      ${field("ad-postcode", "Postcode", a.postcode, { ac: "postal-code", req: true })}`;
+  }
   function addressModal(id) {
     const a = S.addresses.find(x => x.id === id) || { name: S.user.first + " " + S.user.last, country: "United Kingdom", def: S.addresses.length === 0 };
     const editing = !!id;
@@ -531,13 +549,7 @@
       <form data-form="address" data-id="${id || ""}" novalidate>
         <div class="modal__head"><div><h2 class="t-title" id="m-title">${editing ? "Edit address" : "Add a new address"}</h2></div><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close">${ico("close")}</button></div>
         <div class="modal__body"><div class="fields">
-          ${field("ad-name", "Full name", a.name, { span: true, ac: "name", req: true })}
-          <div class="bw-field span-2"><label for="ad-country">Country</label><select class="bw-input" id="ad-country" autocomplete="country-name">${["United Kingdom", "Ireland", "United States", "Canada", "Australia", "New Zealand", "France", "Germany", "Spain", "Italy"].map(c => `<option${c === a.country ? " selected" : ""}>${c}</option>`).join("")}</select></div>
-          ${field("ad-line1", "Address line 1", a.line1, { span: true, ac: "address-line1", req: true })}
-          ${field("ad-line2", "Address line 2", a.line2, { span: true, ac: "address-line2", opt: true })}
-          ${field("ad-city", "Town / city", a.city, { ac: "address-level2", req: true })}
-          ${field("ad-county", "County", a.county, { ac: "address-level1", opt: true })}
-          ${field("ad-postcode", "Postcode", a.postcode, { ac: "postal-code", req: true })}
+          ${addressFields(a)}
           <div class="span-2"><label class="check${only ? " check--locked" : ""}"><input type="checkbox" id="ad-def" ${only ? 'checked disabled aria-describedby="ad-def-hint"' : a.def ? "checked" : ""}> Make this my default address</label>${only ? '<p class="check-hint" id="ad-def-hint">Your only address is always your default.</p>' : ""}</div>
         </div></div>
         <div class="modal__foot">${editing ? `<button type="button" class="bw-btn bw-btn--danger addr-remove" data-action="remove-address" data-id="${id}">${ico("trash", "ico--sm")}Remove address</button>` : ""}<button type="button" class="bw-btn bw-btn--outline" data-action="close-modal">Cancel</button><button class="bw-btn bw-btn--primary" type="submit">${editing ? "Save address" : "Add address"}</button></div>
@@ -554,6 +566,14 @@
     if (!$("#ad-name").value.trim()) $("#ad-name").value = next.name;
     $("#ad-country").value = next.country;
     ["ad-name", "ad-line1", "ad-city", "ad-postcode"].forEach(id => setErr(id, ""));
+  }
+
+  function demoFillCard(form) {
+    const next = DEMO_CARDS.find(c => c.num.slice(-4) !== S.pay.last4), ids = ["name", "num", "exp", "cvv"];
+    if (!DEMO_ADDRESS_FILL || !next || form.dataset.cardFilled || ids.some(k => $("#pc-" + k).value.trim())) return;
+    form.dataset.cardFilled = "1";
+    ids.forEach(k => { $("#pc-" + k).value = next[k]; setErr("pc-" + k, ""); });
+    showBrand();
   }
 
   /* =======================================================================
@@ -834,7 +854,7 @@
     const amount = plan.price.split(" ")[0];
     const summary = status === "lapsed" ? "Ended on 20 November 2026"
       : status === "cancelled" ? `Access ends on ${nextBilling()}`
-      : web ? `Next payment: ${amount} on ${nextBilling()} from Visa ending 4242` : `Renewal managed by ${prov.name}`;
+      : web ? `Next payment: ${amount} on ${nextBilling()} from ${esc(payLabel())}` : `Renewal managed by ${prov.name}`;
 
     let banner = "";
     if (status === "lapsed") banner = alertBox("info", "Your subscription is no longer active", `<span>Resubscribe to get Warhammer+ back, including Warhammer TV, the Vault and your subscriber rewards.</span><div class="row" style="margin-top:12px">${ext(URLS.plus, "Resubscribe now", "bw-btn bw-btn--primary bw-btn--sm")}</div>`);
@@ -1031,29 +1051,52 @@
       ${notes([["01", "Not subscribed. Sells the benefits; the subscribe CTA hands off to warhammerplus.com (new tab)."], ["02", "Benefit copy and pricing are placeholders. Pricing may need to be localised per region."]])}</div>`
     });
   }
+  // Card helpers. Any made-up number of the right length is accepted, so nobody needs to use a real card.
+  const digits = v => v.replace(/\D/g, "");
+  const cardBrand = n => /^4/.test(n) ? "Visa" : /^(5[1-5]|2[2-7])/.test(n) ? "Mastercard" : /^3[47]/.test(n) ? "American Express" : "";
+  const fmtCard = v => { const n = digits(v), ax = cardBrand(n) === "American Express"; return (ax ? [n.slice(0, 4), n.slice(4, 10), n.slice(10, 15)] : n.slice(0, 16).match(/.{1,4}/g) || []).filter(Boolean).join(" "); };
+  const fmtExp = v => { let n = digits(v); if (/^[2-9]/.test(n)) n = "0" + n; if (n.length === 6) n = n.slice(0, 2) + n.slice(4); n = n.slice(0, 4); return n.length > 2 ? n.slice(0, 2) + "/" + n.slice(2) : n; };
+  function showBrand() { $("#pc-brand").textContent = cardBrand(digits($("#pc-num").value)); }
+  function formatInput(el, fmt) { // keeps the cursor in place when editing mid-number
+    const before = digits(el.value.slice(0, el.selectionStart)).length, atEnd = el.selectionStart === el.value.length;
+    el.value = fmt(el.value);
+    if (atEnd) return;
+    let pos = 0, seen = 0;
+    while (seen < before && pos < el.value.length) if (/\d/.test(el.value[pos++])) seen++;
+    el.setSelectionRange(pos, pos);
+  }
   // Back to My Subscriptions, with the confirmation at the top
   function paymentUpdated() {
-    const msg = subStatus() === "cancelled" ? "We've saved your new payment method." : `We'll use your new payment method from your next payment on ${nextBilling()}.`;
+    const msg = subStatus() === "cancelled" ? "We've saved your new payment method." : `We'll use your ${payLabel()} ${S.pay.brand === "PayPal" ? "account " : ""}from your next payment on ${nextBilling()}.`;
     flash = { type: "success", title: "Payment details updated", msg: `<span>${msg}</span>`, inline: true };
     location.hash = "#/account/subscriptions";
   }
   function subsPayment() {
     if (!S.subscribed) return subsSell();
     if (S.provider !== "web" || S.lapsed) return subscriptions();
+    const paypal = S.pay.brand === "PayPal";
+    const logo = { Visa: "VISA", Mastercard: "MC", "American Express": "AMEX", PayPal: "PP" }[S.pay.brand] || "CARD";
+    const addr = S.addresses.find(x => x.def) || S.addresses[0];
     return accountPage({
       active: "subscriptions", crumbs: [["My Subscriptions", "#/account/subscriptions"], ["Payment details"]], title: "Payment details",
       intro: "The card or PayPal account we'll use for your Warhammer+ payments.",
       body: `<div class="stack-lg" style="max-width:760px">
         <section class="card"><div class="card__head"><div><h2 class="t-heading">Current payment method ${pin("01")}</h2></div></div>
-          <div class="row">${ph("VISA", "width:56px;height:36px;padding:0;align-items:center;justify-content:center")}<div><strong>Visa ending 4242</strong><p class="t-small muted">Expires 08/2028</p></div></div></section>
+          <div class="row">${ph(logo, "width:56px;height:36px;padding:0;align-items:center;justify-content:center")}<div><strong>${esc(payLabel())}</strong><p class="t-small muted">${paypal ? esc(maskEmail(S.user.email)) : `Expires ${esc(S.pay.exp)}`}</p></div></div></section>
         <section class="card"><div class="card__head"><div><h2 class="t-heading">Replace with a new card</h2><p>Your card details are handled securely by our payment provider.</p></div></div>
           <form data-form="payment" class="stack" novalidate>
-            <div class="provider">${ico("lock", "ico--sm")}<span>Payment provider card fields (number · expiry · CVV)</span></div>
-            <label class="check"><input type="checkbox" checked> Use my default address for billing</label>
+            <div class="fields pay-fields">
+              ${field("pc-name", "Name on card", "", { span: true, ac: "off", req: true })}
+              <div class="span-2 pay-num">${field("pc-num", "Card number", "", { ac: "off", req: true, num: true, ph: "0000 0000 0000 0000" })}<span class="pay-num__brand" id="pc-brand" aria-live="polite"></span></div>
+              ${field("pc-exp", "Expiry date", "", { ac: "off", req: true, num: true, ph: "MM/YY" })}
+              ${field("pc-cvv", "Security code", "", { ac: "off", req: true, num: true, ph: "CVV" })}
+            </div>
+            ${addr ? `<div><label class="check"><input type="checkbox" id="pay-def" checked aria-describedby="pay-def-hint"> Use my default address for billing</label><p class="check-hint" id="pay-def-hint">${[addr.line1, addr.city, addr.postcode].filter(Boolean).map(esc).join(", ")}</p></div>` : ""}
+            <div id="pay-addr" class="pay-addr" ${addr ? "hidden" : ""}><h3 class="pay-addr__h">Billing address</h3><div class="fields">${addressFields({ country: "United Kingdom" })}</div></div>
             <div class="row"><button class="bw-btn bw-btn--primary" type="submit">Use this card</button></div>
           </form>
-          <div class="or">or</div>
-          <button class="bw-btn paypal" data-action="paypal">Pay with PayPal</button>
+          ${paypal ? "" : `<div class="or">or</div>
+          <button class="bw-btn paypal" data-action="paypal">Pay with PayPal</button>`}
         </section>
         <a class="bw-btn bw-btn--outline" style="align-self:flex-start" href="#/account/subscriptions">${ico("chevLeft", "ico--sm")}Back to My Subscriptions</a>
         ${notes([["01", "Today this screen can error (“Nurglings in the system”). Error state still needs designing. Card fields are hosted by the payment provider."]])}
@@ -1138,7 +1181,7 @@
         <section class="card step"><span class="step__n">3</span><div class="step__body">
           <h2 class="t-heading">Payment</h2>
           <div class="stack" style="margin-top:12px">
-            <label class="check"><input type="radio" name="pay" checked> <span>${ico("card", "ico--sm")} Visa ending 4242</span></label>
+            <label class="check"><input type="radio" name="pay" checked> <span>${ico("card", "ico--sm")} ${esc(payLabel())}</span></label>
             <label class="check"><input type="radio" name="pay"> <span>Use a different card or PayPal</span></label>
             <details><summary class="link" style="font-size:14px">Have a gift voucher or promo code?</summary>
               <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input class="bw-input" id="up-code" placeholder="Enter code" style="max-width:260px"><button type="button" class="bw-btn bw-btn--outline" data-action="apply-upgrade-code">Apply</button></div>
@@ -1418,7 +1461,7 @@
     "newsletter"(el) { S.newsletter = el.dataset.v === "1"; save(); rerender(); toast(S.newsletter ? "You're now subscribed to the Warhammer Newsletter" : "You've unsubscribed from the Warhammer Newsletter"); },
     "confirm-cancel"() { S.cancelled = true; save(); ui.cancelDone = true; lastPath = parse().path; render(); },
     "resubscribe"() { S.cancelled = false; S.lapsed = false; save(); rerender(); toast("Welcome back! Your Warhammer+ subscription will continue"); },
-    "paypal"() { paymentUpdated(); },
+    "paypal"() { S.pay = { brand: "PayPal" }; save(); paymentUpdated(); },
     "apply-upgrade-code"() {
       const v = ($("#up-code").value || "").toUpperCase().replace(/[\s-]/g, ""), m = $("#up-code-msg");
       if (v === "PROMO10") { m.style.color = "var(--success)"; m.textContent = "Code applied: 10% off your next renewal."; }
@@ -1537,7 +1580,29 @@
         ui.upgradeDone = true; lastPath = parse().path; render();
       }, 1000);
     },
-    payment() { paymentUpdated(); }
+    payment(f) {
+      const v = id => $("#" + id).value.trim(), num = digits(v("pc-num")), brand = cardBrand(num), ax = brand === "American Express";
+      const [mm, yy] = v("pc-exp").split("/"), now = new Date();
+      const expOk = /^\d\d\/\d\d$/.test(v("pc-exp")) && +mm >= 1 && +mm <= 12, past = expOk && new Date(2000 + +yy, +mm, 1) <= now;
+      const errs = {
+        "pc-name": v("pc-name") ? "" : "Enter the name on your card.",
+        "pc-num": !num ? "Enter your card number." : num.length === (ax ? 15 : 16) ? "" : "Check your card number. It looks too short.",
+        "pc-exp": !v("pc-exp") ? "Enter the expiry date." : !expOk ? "Enter the date as MM/YY." : past ? "This card has expired." : "",
+        "pc-cvv": digits(v("pc-cvv")).length === (ax ? 4 : 3) ? "" : `Enter the ${ax ? 4 : 3}-digit code.`
+      };
+      if (!$("#pay-addr").hidden) Object.assign(errs, {
+        "ad-name": v("ad-name") ? "" : "Enter your full name.", "ad-line1": v("ad-line1") ? "" : "Enter the first line of your address.",
+        "ad-city": v("ad-city") ? "" : "Enter a town or city.", "ad-postcode": v("ad-postcode") ? "" : "Enter a postcode."
+      });
+      Object.entries(errs).forEach(([id, msg]) => setErr(id, msg));
+      const bad = f.querySelector("[aria-invalid=true]"); if (bad) { bad.focus(); return; }
+      const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Saving…';
+      setTimeout(() => {
+        if (!f.isConnected) return; // customer left the page
+        S.pay = { brand: brand || "Card", last4: num.slice(-4), exp: `${mm}/20${yy}` }; save();
+        paymentUpdated();
+      }, 800);
+    }
   };
 
   /* ---------------- Event wiring ---------------- */
@@ -1558,6 +1623,9 @@
   document.addEventListener("click", e => {
     const form = e.target.closest("form[data-form=address]");
     if (form && e.target.matches("input.bw-input")) demoFillAddress(form);
+    const pay = e.target.closest("form[data-form=payment]");
+    if (pay && e.target.matches("input[id^=pc-]")) demoFillCard(pay);
+    if (pay && e.target.matches("input[id^=ad-]")) demoFillAddress(pay);
   });
   document.addEventListener("submit", e => {
     const f = e.target.closest("[data-form]");
@@ -1570,12 +1638,16 @@
   };
   document.addEventListener("input", e => {
     if (e.target.closest("form[data-form=personal]")) personalDirty();
+    if (e.target.id === "pc-num") { formatInput(e.target, fmtCard); showBrand(); }
+    if (e.target.id === "pc-exp") formatInput(e.target, fmtExp);
+    if (e.target.id === "pc-cvv") formatInput(e.target, v => digits(v).slice(0, 4));
     if (e.target.id === "lib-q") { lib.q = e.target.value; lib.limit = 24; $("[data-action=lib-clear]").hidden = !lib.q; $("#lib-results").innerHTML = libraryResults(); }
     if (e.target.matches("[aria-invalid=true]") && e.target.value.trim()) setErr(e.target.id, "");
     if (e.target.id === "up-terms" || e.target.id === "del-ok") { const er = $("#" + e.target.id.replace("-ok", "") + (e.target.id === "del-ok" ? "-err" : "-err")); er && (er.hidden = true); }
   });
   document.addEventListener("change", e => {
     if (e.target.closest("form[data-form=personal]")) personalDirty();
+    if (e.target.id === "pay-def") $("#pay-addr").hidden = e.target.checked;
     if (e.target.name === "fs-sort" || e.target.name === "fs-sys") libSheetCount();
     if (e.target.id === "lib-sort") { lib.sort = e.target.value; $("#lib-results").innerHTML = libraryResults(); $("#lib-sort")?.focus(); }
     if (e.target.id === "up-terms" && e.target.checked) $("#up-terms-err").hidden = true;

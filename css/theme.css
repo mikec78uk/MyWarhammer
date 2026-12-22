@@ -737,3 +737,21 @@ html.is-locked .reward-prompt{margin-right:var(--sbw,0px)}
 .reward div.r-foot{padding:16px;gap:12px;font-size:16px;line-height:24px}
 .reward .r-foot input{width:18px;height:18px;margin:3px 0 0;flex:none}
 .r-opt{display:block;font-weight:600;margin-bottom:4px}
+
+/* Pages with no visible title: gap under the breadcrumb matches the gap between panels */
+.crumbs--panel{margin-bottom:var(--space-8)}
+
+/* Payment details: card fields */
+form[data-form=payment] .fields{max-width:440px}
+.pay-fields{grid-template-columns:1fr 1fr}
+.pay-num{position:relative}
+.pay-num .bw-input{padding-right:150px}
+.pay-num__brand{position:absolute;right:16px;top:42px;font:500 14px/20px var(--font-sans);color:var(--ink-muted);pointer-events:none}
+.pay-addr__h{font:500 16px/24px var(--font-sans);margin:8px 0 12px}
+@media (max-width:640px){.pay-num .bw-input{padding-right:16px}.pay-num__brand{top:0;right:0}}
+
+/* Mobile account menu bar: tighter space above and below */
+@media (max-width:960px){.acct{gap:var(--space-6);padding-top:var(--space-6)}}
+
+/* Manage opens a bottom drawer on mobile, so no dropdown chevron */
+@media (max-width:640px){.plan-top__btn .ico{display:none}}
