@@ -29,7 +29,7 @@ window.MW_DATA = (function () {
     { id: "fw", name: "Forge World", desc: "Specialist resin models", url: "https://www.forgeworld.co.uk" },
     { id: "wd", name: "White Dwarf", desc: "The monthly hobby magazine", url: "#" },
     { id: "academy", name: "Warhammer Academy", desc: "Start the hobby, step by step", url: "#" },
-    { id: "world", name: "Warhammer World", desc: "Visit the home of Warhammer", url: "#" }
+    { id: "world", name: "Warhammer World", desc: "Visit the home of Warhammer", url: "https://warhammerworld.warhammer-community.com/" }
   ];
 
   const S40 = "Warhammer 40,000", SAOS = "Warhammer Age of Sigmar";

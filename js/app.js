@@ -195,13 +195,17 @@
       { logo: "tv.png", size: [108, 53], name: "Warhammer TV", desc: "Original animated series, Citadel Masterclasses and battle reports.", url: URLS.wtv },
       { logo: "vault.svg", size: [170, 34], name: "Warhammer Vault", desc: "Digital lore, out-of-print campaign books and over 500 issues of White Dwarf.", url: URLS.vault } ] },
     { title: "Visit Us", items: [
-      { logo: "stores.png", size: [163, 24], name: "Our Warhammer stores", desc: "See what our stores have to offer.", url: null },
+      { logo: "stores.png", size: [163, 24], name: "Our Warhammer stores", desc: "See what our stores have to offer.", url: "https://stores.warhammer.com/" },
       { logo: "store-finder.png", size: [150, 39], name: "Store Finder", desc: "Find your nearest Warhammer store.", url: "https://www.warhammer.com/store-finder" },
-      { logo: "world.png", size: [166, 12], name: "Warhammer World", desc: "Visit the home of Warhammer.", url: "https://www.warhammer-world.com/" } ] }
+      { logo: "world.png", size: [166, 12], name: "Warhammer World", desc: "Visit the home of Warhammer.", url: "https://warhammerworld.warhammer-community.com/" } ] }
   ];
   const exploreCard = c => `<li><a class="gn-card" ${c.url ? `href="${c.url}" target="_blank" rel="noopener"` : 'href="#" data-action="tbc"'}>
       <span class="gn-card__logo"><img src="assets/nav/${c.logo}" alt="${c.name}" width="${c.size[0]}" height="${c.size[1]}"></span>
       <span class="gn-card__desc">${c.desc}${c.url ? '<span class="sr-only"> (opens in a new tab)</span>' : ""}</span></a></li>`;
+  // Games Workshop's developer page on each store, listing every official app
+  const APP_PAGES = { ios: "https://apps.apple.com/gb/developer/games-workshop-limited/id1518657692", android: "https://play.google.com/store/apps/developer?id=Games+Workshop+Limited" };
+  const appsGroup = () => { const d = device(); return `<section class="gn__group"><h3>Warhammer Apps</h3><div class="gn-apps"><p class="gn-card__desc">Rules, army building, painting guides and audiobooks.</p>
+      <div class="store-badges">${(d === "desktop" ? ["ios", "android"] : [d]).map(st => `<a class="store-badge" href="${APP_PAGES[st]}" target="_blank" rel="noopener" aria-label="${STORES[st].name}: see all Warhammer apps (opens in a new tab)">${badgeInner(st)}</a>`).join("")}</div></div></section>`; };
   // Which account link to mark as current
   const navActive = () => { const { path } = parse(); return path === "" ? "hub" : path.startsWith("account/") ? path.split("/")[1] : null; };
 
@@ -233,7 +237,7 @@
         </nav>
         <nav class="gn__explore" aria-labelledby="gn-h">
           <h2 class="t-title" id="gn-h">Explore Warhammer</h2>
-          <div class="gn__groups">${EXPLORE.map(g => `<section class="gn__group gn__group--${g.items.length}"><h3>${g.title}</h3><ul>${g.items.map(exploreCard).join("")}</ul></section>`).join("")}</div>
+          <div class="gn__groups">${EXPLORE.map(g => `<section class="gn__group gn__group--${g.items.length}"><h3>${g.title}</h3><ul>${g.items.map(exploreCard).join("")}</ul></section>`).join("")}${appsGroup()}</div>
           <span class="bw-note note-inline"><b>G1</b><span>Final list, descriptions, logo files and URLs TBC.</span></span>
         </nav>
       </div>
@@ -838,9 +842,9 @@
         <section class="card" aria-labelledby="ct-h">
           <div class="card__head"><div><h2 id="ct-h" class="t-heading">What can I redeem?</h2></div></div>
           <div class="code-types">
-            <div class="code-type">${ico("book")}<strong>Codexes & Battletomes</strong><p>The code inside a printed book unlocks its digital edition in My Library.</p></div>
-            <div class="code-type">${ico("ticket")}<strong>Warhammer+ gift vouchers</strong><p>Received Warhammer+ as a gift? Redeem your voucher here.</p><p class="code-type__link">${ext(URLS.plusGift, "Give Warhammer+ as a gift")}</p></div>
-            <div class="code-type">${ico("sparkle")}<strong>Promotional codes</strong><p>Special offers and promotional items from Games Workshop.</p></div>
+            <div class="code-type"><strong>Codexes & Battletomes</strong><p>The code inside a printed book unlocks its digital edition in My Library.</p></div>
+            <div class="code-type"><strong>Warhammer+ gift vouchers</strong><p>Received Warhammer+ as a gift? Redeem your voucher here.</p><p class="code-type__link">${ext(URLS.plusGift, "Give Warhammer+ as a gift")}</p></div>
+            <div class="code-type"><strong>Promotional codes</strong><p>Special offers and promotional items from Games Workshop.</p></div>
           </div>
           <div class="alert alert--info" style="margin-top:16px">${ico("info")}<div>Codex and Battletome codes included in Army Box Sets become redeemable when the individual book is released.</div></div>
         </section>
@@ -1530,15 +1534,12 @@
   let navTl = null;
   function navTimeline(gn, done) {
     const mobile = window.matchMedia("(max-width:640px)").matches;
-    const white = $(".gn__acct", gn), grey = $(".gn__explore", gn);
-    // Grey is wider than white, so it stays hidden until white covers its starting point, then slides out from behind it.
-    return gsap.timeline({ defaults: { ease: "power3.out", duration: .45, force3D: true }, onReverseComplete: done })
-      .fromTo(white, { xPercent: -100 }, { xPercent: 0, duration: .5 }, 0)
-      .from($$(".gn__user,.gn__signin,.gn__acct li", gn), { x: -16, autoAlpha: 0, stagger: .02 }, .12)
-      .fromTo(grey, { visibility: "hidden" }, { visibility: "visible", duration: .001 }, .32) // hidden from the very first frame
-      .fromTo(grey, { x: -grey.offsetWidth - 24 }, { x: 0, duration: .6 }, .32)
-      .from($("#gn-h"), { x: -24, autoAlpha: 0 }, .5)
-      .from($$(".gn__group", gn), { x: mobile ? -16 : -32, autoAlpha: 0, stagger: .07 }, .54);
+    // The panel drops down from under the header as one piece, then the content settles into place.
+    return gsap.timeline({ defaults: { ease: "power3.out", duration: .5, force3D: true }, onReverseComplete: done })
+      .fromTo(gn, { clipPath: "inset(0% 0% 100% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: .6, ease: "power3.inOut" }, 0)
+      .from($$(".gn__user,.gn__signin,.gn__acct li", gn), { y: -12, autoAlpha: 0, stagger: .02 }, .22)
+      .from($("#gn-h"), { y: -12, autoAlpha: 0 }, .26)
+      .from($$(".gn__group", gn), { y: mobile ? -16 : -24, autoAlpha: 0, stagger: .07 }, .3);
   }
   function setNav(on, instant) {
     const gn = $("#gn"), btn = $("[data-action=toggle-nav]"); if (!gn) return;

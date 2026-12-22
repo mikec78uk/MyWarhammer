@@ -892,3 +892,6 @@ html:has(#gn:not([hidden])) .reward-prompt{display:none}
   .gn-card__logo{flex:0 0 116px;height:48px}
   .gn-card__desc{margin:0}
 }
+.gn-apps{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px 24px;padding:20px;border-radius:var(--radius-md);background:#fff}
+.gn-apps .gn-card__desc{margin:0}
+@media (max-width:640px){.gn-apps{padding:16px}}
