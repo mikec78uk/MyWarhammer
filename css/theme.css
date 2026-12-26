@@ -910,3 +910,17 @@ html:has(#gn:not([hidden])) .reward-prompt{display:none}
 
 /* Account links in the menu are text only */
 .gn__acct .menu-item > .ico{display:none}
+
+/* Editorial placeholder: full-width space for campaign messaging */
+.editorial{position:relative;display:flex;align-items:flex-end;background:var(--wash-strong);min-height:320px;padding:48px 0}
+.editorial--bottom{min-height:440px;margin:var(--space-16) 0 calc(-1 * var(--space-16))}
+.editorial .t-title{font:800 48px/.95 var(--font-display);letter-spacing:-.03em;text-transform:uppercase}
+.editorial p{margin:12px 0 24px;font-size:18px;line-height:26px}
+.editorial__ph{position:absolute;top:16px;right:24px;font:500 13px/20px var(--font-sans);color:#5f5f61}
+@media (max-width:640px){
+  .editorial{min-height:300px;padding:56px 0 24px}
+  .editorial--bottom{min-height:360px}
+  .editorial .t-title{font-size:34px}
+  .editorial p{font-size:16px;line-height:24px;margin:8px 0 20px}
+  .editorial__ph{right:16px}
+}

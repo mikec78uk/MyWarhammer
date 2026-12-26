@@ -379,6 +379,12 @@
   /* =======================================================================
      HUB 2 – Signed in
      ======================================================================= */
+  // Editorial space for campaign messaging, at the top and bottom of the signed-in home page. Placeholder content.
+  const EDITORIAL = { title: "Starting 2027 in style", text: "New releases, returning classics and more.", cta: "Shop now", url: "https://www.warhammer.com/en-GB/home" };
+  const editorial = (pos, size) => `<section class="editorial editorial--${pos}" aria-label="Featured">
+      <span class="editorial__ph" aria-hidden="true">Editorial image · ${size}</span>
+      <div class="wrap"><h2 class="t-title">${EDITORIAL.title}</h2><p>${EDITORIAL.text}</p>${ext(EDITORIAL.url, EDITORIAL.cta, "bw-btn bw-btn--primary")}</div>
+    </section>`;
   function hubSignedIn() {
     const sub = hasPlus();
     const ownedCount = S.owned.length;
@@ -405,6 +411,7 @@
          </a>`;
     const plusTiles = [["tv", "Warhammer TV", "Painting tutorials, battle reports and animation."], ["archive", "Warhammer Vault", "Back catalogue of books and White Dwarf."], ["phoneApp", "The Apps", "Full rules and army builders for 40,000 & Age of Sigmar."]];
     return fullPage(`
+    ${editorial("top", "top banner")}
     <section class="welcome">
       <div class="wrap">
         <span class="avatar avatar--lg">${esc(initials())}</span>
@@ -440,7 +447,8 @@
         ["03", "Varies by Warhammer+ status. Toggle 'Warhammer+' in the prototype panel to compare."],
         ["04", "Ecosystem signposts. Personalisation rules TBC (e.g. by owned books or apps used)."]
       ])}
-    </section>`);
+    </section>
+    ${editorial("bottom", "bottom banner")}`);
   }
 
   /* =======================================================================
